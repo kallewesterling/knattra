@@ -6,10 +6,11 @@ import type { KeyEvent } from '../core/keyboard';
 import { Actor } from '../world/actor';
 import type { Style } from '../world/rig';
 import * as animals from '../world/animals';
-import { HUT_DOOR, Island } from '../world/island';
+import { HUT, HUT_DOOR, Island } from '../world/island';
 import { ball, C, clamp01, dice, ease, group, put, rod, scrap, tube } from '../world/kit';
 import type { Rig } from '../world/rig';
 import { Sparks } from '../world/sparks';
+import type { Solid } from '../world/steer';
 import * as things from '../world/things';
 import type { Scene, World } from './scene';
 
@@ -18,7 +19,7 @@ type Name = 'hagen' | 'havet' | 'vagen';
 
 const PLACES: Record<Name, Place[]> = {
   hagen: [
-    { make: animals.tupp, at: [-5.3, 0, -2.4], facing: 0.5, size: 1.2 },
+    { make: animals.tupp, at: [-3.9, 0, -1.8], facing: 0.4, size: 1.2 },
     { make: animals.katt, at: [-0.9, 0, -1.2], facing: 0.35, size: 1.25 },
     { make: animals.far, at: [-7.0, 0, 1.0], facing: 0.55, size: 1.12 },
     { make: animals.ko, at: [-3.0, 0, 3.4], facing: 0.5, size: 1.12 },
@@ -42,7 +43,7 @@ const PLACES: Record<Name, Place[]> = {
     { make: things.tag, at: [-2.9, 0.1, -2.5], facing: 0, size: 1.12, sound: 'tag', hop: 0.25 },
     { make: things.buss, at: [-6.0, 0.08, 1.0], facing: 0, size: 1.05, sound: 'buss', hop: 0.35 },
     { make: things.bil, at: [-2.7, 0.08, 4.2], facing: 0, size: 1.1, sound: 'bil', hop: 0.4 },
-    { make: things.ballong, at: [5.6, 3.2, -5], facing: 0, size: 1.2, sound: 'ballong', hop: 0.9 },
+    { make: things.ballong, at: [5.6, 3.5, -2.9], facing: 0, size: 1.2, sound: 'ballong', hop: 0.9 },
     { make: things.bat, at: [2.6, 0.02, -2.6], facing: 0, size: 1.1, sound: 'bat', hop: 0.3 },
     { make: things.brandbil, at: [5.6, 0.08, 1.0], facing: 0, size: 1.05, sound: 'brandbil', hop: 0.3 },
     { make: things.traktor, at: [2.9, 0.08, 4.2], facing: 0, size: 1.08, sound: 'traktor', hop: 0.35 },
@@ -99,22 +100,40 @@ export class Friends implements Scene {
     }
     this.root.add(this.sparks.root, ...this.actors.map((a) => a.rig.root));
     if (name === 'hagen') {
-      // The same opening every time: out of the hut, one after another.
+      // The same opening every time: out of the barn one after another, those with the longest way first.
       this.actors.forEach((actor, i) => {
-        if (i === 4) return;
-        actor.rig.root.position.copy(HUT_DOOR).add(new THREE.Vector3(-0.6 - i * 0.05, 0, -0.9));
+        actor.solids = () => this.inTheWay(actor);
+        if (i === 4) return; // the duck is on its pond
+        actor.rig.root.position.set(HUT.x, 0, HUT.z);
+        actor.rig.root.rotation.y = HUT.turn;
         actor.rig.root.visible = false;
+        this.inside.push(actor);
       });
+      this.inside.sort((a, b) => b.home.distanceTo(HUT_DOOR) - a.home.distanceTo(HUT_DOOR));
     }
   }
 
+  private inside: Actor[] = [];
+  private leaving: Actor | null = null;
   private opening(): void {
-    if (this.name !== 'hagen' || this.t > 8) return;
-    this.actors.forEach((actor, i) => {
-      if (actor.rig.root.visible || this.t < 0.3 + i * 0.35) return;
-      actor.rig.root.visible = true;
-      actor.walkTo(actor.home, 3.2 + actor.home.distanceTo(HUT_DOOR) * 0.28);
-    });
+    const { leaving } = this, speed = (actor: Actor): number => 4.4 + actor.home.distanceTo(HUT_DOOR) * 0.28;
+    if (leaving && leaving.rig.root.position.distanceTo(HUT_DOOR) < 0.5) {
+      leaving.walkTo(leaving.home, speed(leaving));
+      this.leaving = null;
+    }
+    const next = this.inside[0];
+    if (!next || this.leaving || this.t < 0.3) return;
+    // Not before there is room outside the door.
+    if (this.actors.some((a) => a.rig.root.visible && a.walking && a.rig.root.position.distanceTo(HUT_DOOR) < a.width + next.width)) return;
+    this.inside.shift();
+    this.leaving = next;
+    next.rig.root.visible = true;
+    next.walkTo(HUT_DOOR, speed(next));
+  }
+  /** What an animal walks round: the others, trees, the pond, and the barn once it is out of it. */
+  private inTheWay(actor: Actor): Solid[] {
+    if (actor === this.leaving) return [];
+    return [...this.island!.solids, ...this.actors.filter((a) => a !== actor && a.rig.root.visible && a !== this.leaving).flatMap((a) => a.body)];
   }
 
   press(event: KeyEvent, sleepy: number): void {

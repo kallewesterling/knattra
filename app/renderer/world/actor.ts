@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp01, ease, smooth } from './kit';
+import { way, type Solid } from './steer';
 import { openEye, openMouth, type Rig, type Style } from './rig';
 
 const HOP_S = 0.55;
@@ -10,6 +11,8 @@ export class Actor {
   facing = 0;
   /** Moves by itself all the time instead of waiting for a key (the pictures in Ord). */
   playful = false;
+  /** What to walk round. */
+  solids: (() => Solid[]) | null = null;
   private beat = 0;
   private t = Math.random() * 10;
   private hopAt = -1;
@@ -39,6 +42,21 @@ export class Actor {
     this.facing = facing;
     this.rig.root.rotation.y = facing;
     return this;
+  }
+  /** Half of how wide it is, with a little air. */
+  get width(): number {
+    return this.measure().r;
+  }
+  /** The ground it takes up: three circles from tail to nose. */
+  get body(): Solid[] {
+    const { r, long } = this.measure(), { position: { x, z }, rotation: { y } } = this.rig.root;
+    return [-1, 0, 1].map((n) => ({ x: x + Math.sin(y) * long * n, z: z + Math.cos(y) * long * n, r }));
+  }
+  private measured: { r: number; long: number } | null = null;
+  private measure(): { r: number; long: number } {
+    if (this.measured) return this.measured;
+    const { x, z } = new THREE.Box3().setFromObject(this.rig.body.clone(), true).getSize(new THREE.Vector3()).multiplyScalar(this.size / 2);
+    return (this.measured = { r: x * 1.1, long: Math.max(0, z - x) });
   }
   get asleep(): boolean {
     return this.sleepGoal > 0;
@@ -104,9 +122,10 @@ export class Actor {
       if (far < 0.06) this.path = null;
       else {
         const step = Math.min(far, speed * dt);
-        p.x += (dx / far) * step;
-        p.z += (dz / far) * step;
-        turn = Math.atan2(dx, dz);
+        const go = this.solids ? way(p, to, this.width, this.solids()) : { x: dx / far, z: dz / far };
+        p.x += go.x * step;
+        p.z += go.z * step;
+        turn = Math.atan2(go.x, go.z);
         this.stride += dt * speed * 3.4;
       }
     }

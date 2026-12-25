@@ -63,7 +63,7 @@ export class Setup {
         this.notice,
         el('section', {}, this.choice('scene', 'Vad ska vi leka?', Object.entries(SCENES).map(([value, { name }]) => ({ value, name })), 'cards'), this.about),
         el('section', {}, el('h2', {}, 'Världen'), this.choice('look', 'Stil', names(LOOKS)), ...this.above,
-          this.toggle('trackpad', 'Vrid världen med styrplattan', 'Prova här bredvid: klicka och dra.')),
+          this.toggle('trackpad', 'Vrid världen med styrplattan', 'Åt sidan snurrar, neråt visar ovanifrån. Prova här bredvid: klicka och dra.')),
         el('section', {}, el('h2', {}, 'Leken'),
           this.choice('minutes', 'Solen går ner efter', MINUTES.map((value) => ({ value, name: value ? `${value} min` : 'Aldrig' }))),
           el('label', { className: 'slider', hidden: bridge.web ?? false }, el('span', {}, 'Ljudstyrka när det är låst'), volume, volumeText, loud),
