@@ -1,4 +1,5 @@
-import { expect, it } from 'vitest';
+import { clean } from '../app/shared/settings';
+import { expect, it, test } from 'vitest';
 import { isLocked, next } from '../app/shared/state';
 
 it('toggles between setup and play', () => {
@@ -33,4 +34,10 @@ it('opens the menu with Escape only after the goodnight', () => {
 
 it('locks everything but setup', () => {
   expect((['setup', 'play', 'winddown', 'night'] as const).map(isLocked)).toEqual([false, true, true, true]);
+});
+
+test('the volume goes from 10 to 100 percent, and starts at 35', () => {
+  expect(clean({ volume: 100 }).volume).toBe(100);
+  expect(clean({ volume: 10 }).volume).toBe(10);
+  for (const wrong of [101, 0, '50', null]) expect(clean({ volume: wrong }).volume).toBe(35);
 });

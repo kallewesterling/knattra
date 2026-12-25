@@ -38,6 +38,8 @@ small { display: block; font-size: 0.8rem; line-height: 1.3; }
 
 .slider { display: grid; grid-template-columns: 1fr auto; gap: 0 0.8rem; align-items: center; }
 .slider span { grid-column: 1 / -1; color: var(--soft); }
+.slider small { grid-column: 1 / -1; }
+[hidden] { display: none !important; }
 .slider input { width: 100%; accent-color: #e0a800; }
 .switch { display: flex; justify-content: space-between; align-items: center; gap: 1rem; cursor: pointer; }
 .switch input {

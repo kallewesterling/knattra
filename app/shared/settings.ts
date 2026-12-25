@@ -33,7 +33,7 @@ export function clean(raw: unknown): Settings {
     look: Object.hasOwn(LOOKS, String(r.look)) ? (r.look as Look) : DEFAULTS.look,
     weather: Object.hasOwn(SKIES, String(r.weather)) ? (r.weather as Sky) : DEFAULTS.weather,
     minutes: MINUTES.includes(r.minutes as number) ? (r.minutes as number) : DEFAULTS.minutes,
-    volume: typeof r.volume === 'number' && r.volume >= 10 && r.volume <= 60 ? Math.round(r.volume) : DEFAULTS.volume,
+    volume: typeof r.volume === 'number' && r.volume >= 10 && r.volume <= 100 ? Math.round(r.volume) : DEFAULTS.volume,
     voice: flag('voice'), letterSounds: flag('letterSounds'), calm: flag('calm'), lively: flag('lively'), trackpad: flag('trackpad'),
   };
 }

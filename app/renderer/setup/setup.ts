@@ -38,9 +38,11 @@ export class Setup {
     const recorder = new Recorder(bridge, audio);
     record.addEventListener('click', () => recorder.open());
 
-    const volume = el('input', { type: 'range', min: '10', max: '60', step: '5', value: String(settings.volume) });
+    const volume = el('input', { type: 'range', min: '10', max: '100', step: '5', value: String(settings.volume) });
     const volumeText = el('output', { textContent: `${settings.volume} %` });
+    const loud = el('small', { textContent: 'Högt för små öron. Lyssna själv först, där barnet sitter.', hidden: settings.volume <= 60 });
     volume.addEventListener('input', () => {
+      loud.hidden = Number(volume.value) <= 60;
       volumeText.textContent = `${volume.value} %`;
       this.set('volume', Number(volume.value));
     });
@@ -56,7 +58,7 @@ export class Setup {
           this.toggle('trackpad', 'Vrid världen med styrplattan', 'Prova här bredvid: klicka och dra.')),
         el('section', {}, el('h2', {}, 'Leken'),
           this.choice('minutes', 'Solen går ner efter', MINUTES.map((value) => ({ value, name: value ? `${value} min` : 'Aldrig' }))),
-          el('label', { className: 'slider' }, el('span', {}, 'Ljudstyrka när det är låst'), volume, volumeText),
+          el('label', { className: 'slider' }, el('span', {}, 'Ljudstyrka när det är låst'), volume, volumeText, loud),
           this.toggle('voice', 'Rösten säger orden')),
         el('details', {}, el('summary', {}, 'Fler val'),
           this.toggle('lively', 'Häng med när många tangenter trycks'),
