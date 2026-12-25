@@ -94,6 +94,13 @@ it is relative. The address of the page must end with a slash. Send the licences
 `gh workflow run release.yml` builds and tests without making a release, and `npm run package` does it here, in `release/`.
 Then `node tests/package.mjs release/Knattra.AppImage` tries the finished app.
 
+### For a Mac, to try only
+
+`mac.yml` builds the app on one of GitHub's Macs, for pull requests that touch the app's main process, the lock or
+the packaging, and with `gh workflow run mac.yml`. The file is under Artifacts on the run's page for a week. It is for
+Apple silicon and is not signed by Apple, so macOS warns about it. **There is no lock for macOS yet: do not give it to a
+child.** On a Mac, `npm run package:mac` does the same.
+
 ## Test
 
 ```
@@ -124,7 +131,8 @@ checks the web version; give it the address of a subfolder to try that too. `KNA
 - `app/renderer/` — the page: `core/` keys and sound, `world/` models and light, `scenes/`, `setup/`
   (`npm run models` shows every model on one page)
 - `app/assets/audio/` — voice and animal sounds, made once by `tools/make-audio.mts` with ElevenLabs
-- `lock/hyprland/knattra-lock` — keeps the desktop away from the keyboard and touchpad
+- `lock/hyprland/knattra-lock` — keeps the desktop away from the keyboard and touchpad. One for macOS would be
+  `lock/macos/knattra-lock`; `app/main/lock.ts` says what it must do
 - `app/shared/` — the state machine, the two ways out, settings, words and voice lines, used by Electron and the browser preview
 - `electron-builder.yml`, `build/` — how the download is made, and its icon
 - `tests/`, `docs/`

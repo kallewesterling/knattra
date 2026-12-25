@@ -29,7 +29,7 @@ let lock: SystemLock;
 let updates: Updates | undefined;
 let settings: Settings;
 const timeScale = Number(process.env.KNATTRA_TIME_SCALE) || 1;
-const exits = new ExitWatcher();
+const exits = new ExitWatcher(process.platform === 'darwin');
 const crashes: number[] = [];
 const PLAIN = `data:text/html;charset=utf-8,${encodeURIComponent('<title>Knattra</title><body style="background:#000;color:#777;font:16px sans-serif">Något gick fel. Skriv vuxen för att avsluta.')}`;
 /** Recordings stay between a click by mistake and more than eight seconds can fill. */
@@ -182,7 +182,7 @@ function createWindow(): void {
       exits.up(input.code, now);
     } else if (!input.isAutoRepeat) {
       if (exits.escape(input.code, now)) advance('escape');
-      if (exits.down(input.code, now)) {
+      if (exits.down(input.code, now, input.meta)) {
         // First a quick goodnight. Typed again, or when it is night already, quit at once.
         const before = state;
         if (!broken) advance('exit'); // there is no sunset to see on the plain page

@@ -77,6 +77,46 @@ describe('two-key hold', () => {
   });
 });
 
+describe('on a Mac, where Cmd hides that a key came up', () => {
+  it('does not unlock on P alone after Cmd+Q', () => {
+    const watcher = new ExitWatcher(true);
+    watcher.down('MetaLeft', 0, true);
+    watcher.down('KeyQ', 100, true); // its key-up never comes
+    watcher.up('MetaLeft', 300);
+    watcher.down('KeyP', 5000);
+    expect(watcher.holdSince).toBeNull();
+  });
+  it('forgets a key that was down before Cmd', () => {
+    const watcher = new ExitWatcher(true);
+    watcher.down('KeyQ', 0);
+    watcher.down('MetaRight', 100); // also if the press itself does not say that Cmd is down
+    watcher.up('MetaRight', 300);
+    watcher.down('KeyP', 5000);
+    expect(watcher.holdSince).toBeNull();
+  });
+  it('ends a hold when Cmd is pressed, and takes a new one afterwards', () => {
+    const watcher = new ExitWatcher(true);
+    watcher.down('KeyQ', 0);
+    watcher.down('KeyP', 0);
+    watcher.down('MetaLeft', 500, true);
+    expect(watcher.holdSince).toBeNull();
+    watcher.up('MetaLeft', 600);
+    watcher.up('KeyQ', 700);
+    watcher.up('KeyP', 700);
+    watcher.down('KeyQ', 800);
+    watcher.down('KeyP', 900);
+    expect(watcher.holdSince).toBe(900);
+  });
+  it('is not kept from working by Caps Lock', () => {
+    const watcher = new ExitWatcher(true);
+    watcher.down('CapsLock', 0);
+    watcher.down('KeyQ', 100);
+    watcher.down('KeyP', 100);
+    expect(watcher.holdSince).toBe(100);
+  });
+  it('still takes the exit word', () => expect(type(new ExitWatcher(true), EXIT_WORD)).toBe(true));
+});
+
 it('takes Escape only when no other key was pressed just before', () => {
   const watcher = new ExitWatcher();
   expect(watcher.escape('Escape', 0)).toBe(true);

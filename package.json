@@ -18,7 +18,8 @@
     "test": "vitest run",
     "storm": "npm run build && node tests/storm.mjs",
     "leaks": "npm run build && python3 tests/leaks.py",
-    "package": "npm run build && electron-builder --linux --publish never"
+    "package": "npm run build && electron-builder --linux --publish never",
+    "package:mac": "npm run build && electron-builder --mac --publish never"
   },
   "devDependencies": {
     "@elevenlabs/cli": "1.21.0",

@@ -3,11 +3,23 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { LockStatus } from '../shared/messages';
 
-const HELPER = join(__dirname, '../../lock/hyprland/knattra-lock').replace('app.asar', 'app.asar.unpacked');
+const HELPERS = join(__dirname, '../../lock').replace('app.asar', 'app.asar.unpacked');
 /** A helper that has not locked after this long never will. */
 const PATIENCE_MS = 5000;
 
-/** Runs the system's lock helper while the app is locked. Only Hyprland has one so far. */
+/**
+ * Where this system's lock helper is, or would be, or undefined if none is planned. Only Hyprland has one so far.
+ *
+ * Every helper takes the same commands. `check` prints ready, partial or failed. `hold PID VOLUME [touchpad]` locks,
+ * prints "locked", stays until its stdin closes, and then puts everything back. `restore` ends a lock that was left.
+ */
+export function helperFor(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): string | undefined {
+  if (platform === 'linux' && env.HYPRLAND_INSTANCE_SIGNATURE) return join(HELPERS, 'hyprland/knattra-lock');
+  if (platform === 'darwin') return join(HELPERS, 'macos/knattra-lock');
+  return undefined;
+}
+
+/** Runs the system's lock helper while the app is locked. */
 export class SystemLock {
   readonly available: boolean;
   /** What to tell the adult before anything has been locked. */
@@ -17,8 +29,8 @@ export class SystemLock {
   private leaving: Promise<void> = Promise.resolve();
   private wanted = false;
 
-  constructor(private onLocked: () => void, private onFailed: () => void, private helper = HELPER) {
-    this.available = Boolean(process.env.HYPRLAND_INSTANCE_SIGNATURE) && !process.env.KNATTRA_NO_LOCK && existsSync(helper);
+  constructor(private onLocked: () => void, private onFailed: () => void, private helper = helperFor(process.platform, process.env) ?? '') {
+    this.available = !process.env.KNATTRA_NO_LOCK && existsSync(helper);
     if (!this.available) {
       this.status = 'missing';
       return;

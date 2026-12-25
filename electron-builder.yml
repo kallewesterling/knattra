@@ -10,8 +10,18 @@ asarUnpack: [lock/**]
 extraResources:
   - { from: node_modules/three/LICENSE, to: licenses/three.txt }
   - { from: node_modules/@fontsource/andika/LICENSE, to: licenses/andika.txt }
-# Linux only: there is no lock for macOS and Windows yet (docs/LEAKS.md).
+# The only download: there is no lock for macOS and Windows yet (docs/LEAKS.md).
 linux: { target: [{ target: AppImage, arch: [x64] }], category: Education, icon: build/icon.png }
+# Only for trying on a Mac with Apple silicon. `.github/workflows/mac.yml` makes it, and no release has it.
+# "-" signs it without an Apple account: a Mac runs no unsigned app, but warns about this one when it is downloaded.
+mac:
+  target: [{ target: zip, arch: [arm64] }]
+  artifactName: Knattra-mac-test.${ext}
+  category: public.app-category.education
+  icon: build/icon.png
+  identity: '-'
+  hardenedRuntime: false
+  extendInfo: { NSMicrophoneUsageDescription: Så att du kan spela in din egen röst. Inspelningarna stannar på datorn. }
 # The older runtime needs libfuse2, which Arch and new Ubuntu do not come with.
 toolsets: { appimage: 1.0.3 }
 # Nobody can make the app run other code than its own.
