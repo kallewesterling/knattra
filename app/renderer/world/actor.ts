@@ -17,7 +17,6 @@ export class Actor {
   private t = Math.random() * 10;
   private hopAt = -1;
   private hopHeight = 0.9;
-  private tempo = 1;
   private again: [number, number] | null = null;
   private talking = 0;
   private wave = 0;
@@ -65,18 +64,18 @@ export class Actor {
     return this.hopAt >= 0 || this.talking > 0 || this.eating > 0;
   }
 
-  /** `energy` 0 to 1: a quicker hop with less crouching first, and another one right after if asked again. */
+  /** `energy` 0 to 1: a lower hop with less crouching first, and another one after a rest if asked again. Quicker
+      or closer hops would flash (rule S1, tests/flash.mjs). */
   hop(height = 0.9, energy = 0): void {
     // A hop in progress is not restarted, or a mashed key would freeze it at its first frame.
     if (this.hopAt < 0) this.takeOff(height, energy);
     else if (energy > 0) this.again = [height, energy];
-    this.wave = 1;
+    this.wave = Math.max(this.wave, 1 - energy * 0.7);
     this.spin = 1;
   }
   private takeOff(height: number, energy: number): void {
     this.hopAt = energy * 0.14;
-    this.hopHeight = height * (1 - energy * 0.35);
-    this.tempo = 1 + energy * 0.9;
+    this.hopHeight = height * (1 - energy * 0.5);
     this.again = null;
   }
   speak(seconds: number): void {
@@ -137,9 +136,9 @@ export class Actor {
     const breath = Math.sin(this.t * (1.5 + awake * 0.5)) * (0.012 + this.sleepiness * 0.014);
     let lift = 0, stretch = breath;
     if (this.hopAt >= 0) {
-      this.hopAt += (dt / HOP_S) * this.tempo;
+      this.hopAt += dt / HOP_S;
       const h = this.hopAt;
-      if (h >= (this.again ? 1 : 1.25)) {
+      if (h >= (this.again ? 1.8 : 1.25)) {
         this.hopAt = -1;
         if (this.again) this.takeOff(...this.again);
       }
@@ -148,7 +147,7 @@ export class Actor {
         const u = (h - 0.18) / 0.82;
         lift = 4 * u * (1 - u) * this.hopHeight;
         stretch += 0.13 * Math.cos(u * Math.PI) ** 2 - 0.02;
-      } else stretch -= 0.12 * Math.sin(((h - 1) / 0.25) * Math.PI);
+      } else if (h < 1.25) stretch -= 0.12 * Math.sin(((h - 1) / 0.25) * Math.PI);
     }
     const floating = style === 'float' ? Math.sin(this.t * 1.1) * 0.11 * awake : 0;
     const rattle = style === 'drive' && this.talking > 0 ? Math.sin(this.t * 38) * 0.014 : 0;

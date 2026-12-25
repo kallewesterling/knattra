@@ -1,11 +1,14 @@
 // Looks for flashing (spec §11, WCAG 2.3.1) in every scene while keys are mashed.
 //   node tests/flash.mjs URL CHROMIUM [LOOK | vrid]
+// Needs a real graphics card and nothing else going on: few frames hide flashes, so it refuses to judge them.
 // The screen is read as 24 x 15 squares. A flash is a pair of opposite changes in relative luminance
 // of 0.1 or more, where the darker one is below 0.8. More than three in a second over a tenth of the
 // screen at once fails; the standard allows a quarter of the central field.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 
+/** As many as the app answers in a second (LIVELY_PER_SECOND), at an even pace, so that computers can be compared. */
+const PACE = 24;
 const [url, executablePath] = process.argv.slice(2);
 const browser = await chromium.launch({ executablePath, args: ['--use-angle=gl', '--ignore-gpu-blocklist'] });
 async function check(scene, season, weather, look, spin) {
@@ -55,17 +58,22 @@ async function check(scene, season, weather, look, spin) {
   if (spin) void sweep();
   result.finally(() => (ended = true)).catch(() => {});
   const keys = ['Space', 'Enter', 'Backspace', ...'QWERTYUIOPASDFGHJKLZCBNM'.split('').map((k) => `Key${k}`), 'Digit1', 'Digit9', 'Digit0', 'KeyX', 'Comma', 'Period', 'Minus', 'Tab', 'ArrowLeft', 'ShiftLeft'];
-  for (let i = 0; !ended && !spin; i++) await page.keyboard.press(keys[(i * 7) % keys.length], { delay: 8 }).catch(() => {});
+  const began = performance.now();
+  for (let i = 0; !ended && !spin; i++) {
+    await new Promise((done) => setTimeout(done, began + (i * 1000) / PACE - performance.now()));
+    page.keyboard.press(keys[(i * 7) % keys.length], { delay: 8 }).catch(() => {});
+  }
   const { worst, frames, biggest } = await result;
+  await page.close();
   console.log(`${scene}, ${season}${weather ? `, ${weather}` : ''}${look ? `, ${look}` : ''}${spin ? `, turning ${spin}` : ''}: ${frames} frames, at most ${biggest} flashes a second in one square, ` +
     `${(worst * 100).toFixed(1)} % of the screen over three`);
-  assert.ok(frames > 300, 'too few frames to judge');
+  assert.ok(frames > (weather ? 40 : 16) * 45, 'too few frames to judge');
   assert.ok(worst < 0.1, `${scene} flashes`);
 }
-// As many at once as still leaves enough frames to judge. "animerad" or "filt" as a third argument runs only that look,
+// Three at a time still leaves enough frames to judge; the felt look is heavier. "animerad" or "filt" as a third argument runs only that look,
 // and "vrid" only the turning.
 const only = process.argv[4];
-const all = (...list) => Promise.all(list.map((one) => check(...one)));
+const all = async (...list) => { while (list.length) await Promise.all(list.splice(0, list[0][3] === 'filt' ? 1 : 3).map((one) => check(...one))); };
 if (!only || only === 'animerad') {
   await all(['hagen', 'sommar'], ['hagen', 'vinter'], ['havet', 'sommar'], ['vagen', 'host'], ['speldosan', 'sommar'], ['ord', 'vinter'], ['ord', 'sommar']);
   await all(['hagen', 'sommar', 'aska'], ['speldosan', 'host', 'aska'], ['ord', 'sommar', 'hagel'], ['hagen', 'vinter', 'sno']);

@@ -24,6 +24,8 @@ spec when the design changes.
 - The preview check: `node tests/browser.mjs URL CHROMIUM`. For Ord also `node tests/storm.mjs words`.
 - The felt look is a patch on every `MeshStandardMaterial` in `app/renderer/world/felt.ts`, so new models get it by themselves. `KNATTRA_LOOK=filt` runs `tests/storm.mjs` in it.
 - After a change to the lock or to turning with the touchpad, also run `python3 tests/leaks.py` (it takes over the screen for four minutes) and `tests/flash.mjs URL CHROMIUM vrid`.
+- After a change to what moves when keys come fast, run `tests/flash.mjs URL CHROMIUM` with nothing else running: a low frame rate hides flashing.
+- `overrides` in `package.json` pin safe versions for the packaging tools. Drop them when `npm audit` is clean without.
 - Weather: `KNATTRA_WEATHER=aska` (moln, regn, hagel, aska, sno) brings one at once; in the preview `?weather=aska`.
 - Run `tests/storm.mjs` alone: a second window takes the keyboard focus.
 - A new word needs a line in `app/shared/content.ts`, a model in `app/renderer/world/words.ts` and a voice

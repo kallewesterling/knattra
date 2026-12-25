@@ -169,7 +169,7 @@ export class Friends implements Scene {
     let seconds = 0;
     if (hadRoom) {
       actor.hop((this.places[who]!.hop ?? 0.9) * (1 - sleepy * 0.6));
-      this.drives[who] = 1;
+      this.drives[who] ||= 1;
       seconds = this.sound(who);
       actor.speak(Math.max(0.5, seconds * 0.8));
     } else audio.effect('pop', 0.7); // three are moving: the press still gets its flower and a small sound
@@ -181,7 +181,7 @@ export class Friends implements Scene {
     const { audio } = this.world, { energy } = event;
     const height = this.places[who]!.hop ?? 0.9;
     this.actors[who]!.hop(height, energy);
-    this.drives[who] = 1;
+    this.drives[who] ||= 1;
     audio.hush();
     audio.note(pitch(Math.min(NOTES - 1, Math.floor(event.x * NOTES))), 'kalimba', 0.75);
     if (this.t - this.soundAt > SOUND_GAP_S) {
@@ -192,7 +192,7 @@ export class Friends implements Scene {
     if (energy === 1 && this.t - this.partyAt > PARTY_GAP_S) {
       this.partyAt = this.t;
       this.actors.forEach((a, i) => !a.asleep && a.hop((this.places[i]!.hop ?? 0.9) * 0.8, 0.5));
-      this.drives.fill(1);
+      this.drives = this.drives.map((left) => left || 1);
       this.island?.breeze();
     }
     // Afterwards, when the keys go quiet, the last one is named.
@@ -239,7 +239,7 @@ export class Friends implements Scene {
       this.sparks.add(new THREE.Vector3(5.5, 0.4, 3), '#d8f4fb', 9, 0.26, 4, 1.8);
     } else if (this.name === 'vagen') {
       audio.effect('buss');
-      this.drives.fill(1);
+      this.drives = this.drives.map((left) => left || 1);
       this.actors.forEach((a) => a.speak(0.8));
     } else if (!this.apple && sleepy < 0.5) {
       const mesh = put(group(ball(C.red, 0.34), rod(C.darkBrown, 0.04, 0.22, [0, 0.38, 0]), ball(C.green, [0.15, 0.03, 0.08], [0.13, 0.42, 0])), [5.0, 8, 3.2]);

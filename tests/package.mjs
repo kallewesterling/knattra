@@ -1,7 +1,7 @@
 // Runs the finished app, as people download it, without a window. Usage: node tests/package.mjs release/Knattra.AppImage [update]
 // With "update" it expects to find a newer version, fetches it, and ends when the app has gone to start again.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -13,6 +13,9 @@ const profile = mkdtempSync(join(homedir(), '.cache/knattra-test-'));
 const extra = process.env.KNATTRA_ELECTRON_ARGS?.split(' ') ?? [];
 // No display, so that an app that starts again by itself cannot open on the screen.
 const { WAYLAND_DISPLAY: _w, DISPLAY: _d, ...env } = process.env;
+// Its fuses are set: it does not become a Node that runs whatever it is given.
+const node = spawnSync(resolve(path), ['--version'], { env: { ...env, ELECTRON_RUN_AS_NODE: '1', KNATTRA_NO_LOCK: '1' }, timeout: 4000, killSignal: 'SIGKILL', encoding: 'utf8' });
+assert.doesNotMatch(node.stdout ?? '', /^v\d+\.\d+/m, 'the finished app runs as Node');
 const app = spawn(resolve(path), ['--ozone-platform=headless', '--ozone-override-screen-size=1280,800', '--remote-debugging-port=0',
   '--use-angle=swiftshader', '--enable-unsafe-swiftshader', `--user-data-dir=${profile}`, ...extra],
   { env: { ...env, KNATTRA_NO_LOCK: '1', TMPDIR: join(homedir(), '.cache') }, stdio: ['ignore', 'ignore', 'pipe'] });

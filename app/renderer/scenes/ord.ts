@@ -15,7 +15,7 @@ import type { Scene, World } from './scene';
 const SWAP_S = 0.4;
 /** In a flurry of keys the picture changes no faster than this, so that there is time
     to see it and it does not flash (rule S1, tests/flash.mjs). */
-const HURRY_S = 0.8;
+const HURRY_S = 1.2;
 /** The same letter again this soon makes the picture hop; later it brings the letter's next word. */
 const STAY_S = 1.2;
 /** The size of a picture where 1.75 does not suit. */
@@ -113,7 +113,6 @@ export class Ord implements Scene {
       audio.note(pitch(Math.min(NOTES - 1, Math.floor(event.x * NOTES))), 'kalimba', 0.75);
       this.sparks.add(Island.ground(event.x, event.row).setY(0.5), WARM[Math.floor(event.x * 5) % 5]!, 2, 0.2);
       this.friend.hop(0.6, event.energy);
-      now?.actor.hop(0.25, event.energy * 0.5);
       if (this.t - this.shownAt < HURRY_S) {
         this.pending = event; // the latest key gets its picture as soon as there is room
         return;
@@ -152,13 +151,14 @@ export class Ord implements Scene {
     // Built once and kept: a storm of keys must not fill the memory.
     let next = this.built.get(id);
     if (!next) {
-      const actor = new Actor(make(), undefined, SIZES[id] ?? 1.75).at(2.5, 0, 1.6, 0);
+      const actor = new Actor(make(), undefined, SIZES[id] ?? 1.75);
       actor.playful = true;
-      const root = group(put(letterBlock(letter, color), [-2.7, 0, 1.6], [0, 0.16, 0], 1.12), actor.rig.root);
+      // Each grows and shrinks where it stands. Towards the middle of the island they would sweep over the screen.
+      const root = group(put(group(put(letterBlock(letter, color), [0, 0, 0], [0, 0.16, 0], 1.12)), [-2.7, 0, 1.6]), put(group(actor.rig.root), [2.5, 0, 1.6]));
       this.built.set(id, (next = { id, letter, root, actor, age: 0, leaving: 0 }));
     }
     Object.assign(next, { age: 0, leaving: 0 });
-    next.root.scale.setScalar(0.001);
+    for (const part of next.root.children) part.scale.setScalar(0.001);
     this.root.add(next.root);
     this.shown = [...this.shown.filter((one) => one !== next), next];
     this.friend.hop(0.3);
@@ -194,7 +194,7 @@ export class Ord implements Scene {
       one.age += dt;
       if (one.leaving) one.leaving += dt;
       const grow = clamp01(one.age / SWAP_S), shrink = clamp01(1 - one.leaving / (SWAP_S * 0.6));
-      one.root.scale.setScalar(Math.max(0.001, grow * (1 + Math.sin(grow * Math.PI) * 0.16) * shrink));
+      for (const part of one.root.children) part.scale.setScalar(Math.max(0.001, grow * (1 + Math.sin(grow * Math.PI) * 0.16) * shrink));
       one.actor.facing = Math.sin(this.t * 0.55) * 0.5;
       one.actor.sleep(sleepy > 0.75);
       one.actor.update(dt);
