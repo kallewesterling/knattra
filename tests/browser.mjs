@@ -1,0 +1,37 @@
+// Checks the browser preview. Usage: node tests/browser.mjs URL CHROMIUM
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+
+const [url, executablePath] = process.argv.slice(2);
+const browser = await chromium.launch({ executablePath });
+const page = await browser.newPage();
+page.setDefaultTimeout(5000);
+const errors = [];
+page.on('pageerror', (error) => errors.push(error.message));
+page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+const inState = (state) => page.waitForSelector(`body[data-state=${state}]`);
+
+await page.goto(url);
+await page.click('button');
+await inState('play');
+const picture = () => page.evaluate(() => document.querySelector('canvas').toDataURL());
+const empty = await picture();
+await page.keyboard.press('g');
+await page.waitForTimeout(200);
+assert.notEqual(await picture(), empty, 'a key press drew nothing');
+await page.keyboard.press('q');
+await page.keyboard.press('p');
+await page.waitForTimeout(2300);
+await inState('play');
+for (const state of ['setup', 'play']) {
+  await page.keyboard.down('q');
+  await page.keyboard.down('p');
+  await inState(state);
+  await page.keyboard.up('q');
+  await page.keyboard.up('p');
+}
+await page.keyboard.type('vuxen', { delay: 20 });
+await inState('setup');
+assert.deepEqual(errors, []);
+await browser.close();
+console.log('ok browser');

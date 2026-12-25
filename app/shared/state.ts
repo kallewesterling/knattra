@@ -1,4 +1,4 @@
-import type { AppState } from '../shared/messages';
+import type { AppState } from './messages';
 
 export type StateEvent = 'start' | 'toggle' | 'sunset' | 'asleep';
 

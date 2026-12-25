@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { isLocked, next } from '../app/main/state';
+import { isLocked, next } from '../app/shared/state';
 
 it('toggles between setup and play', () => {
   expect(next('setup', 'toggle')).toBe('play');

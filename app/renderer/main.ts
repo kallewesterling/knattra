@@ -1,4 +1,5 @@
 import type { AppState, Bridge } from '../shared/messages';
+import { browserBridge } from './browser';
 import { AudioEngine } from './core/audio';
 import { KeyboardModel, type KeyEvent } from './core/keyboard';
 
@@ -7,7 +8,8 @@ import { KeyboardModel, type KeyEvent } from './core/keyboard';
 
 declare global {
   interface Window {
-    knattra: Bridge;
+    /** Set by the preload script in Electron, missing in a browser. */
+    knattra?: Bridge;
   }
 }
 
@@ -24,6 +26,7 @@ const COLORS = ['#e4572e', '#f28f3b', '#f6c445', '#e86a92', '#c8553d'];
 const MAX_BALLS = 8;
 const LIFE_S = 3;
 
+const bridge = window.knattra ?? browserBridge();
 const canvas = document.querySelector('canvas')!;
 const g = canvas.getContext('2d')!;
 const keyboard = new KeyboardModel();
@@ -95,12 +98,15 @@ for (const type of ['keydown', 'keyup'] as const) {
     { capture: true },
   );
 }
-window.knattra.onState((newState) => {
+bridge.onState((newState) => {
   state = newState;
   document.body.dataset.state = state;
 });
-window.knattra.onHold((holding) => document.body.classList.toggle('holding', holding));
-document.querySelector('button')!.addEventListener('click', () => window.knattra.start());
+bridge.onHold((holding) => document.body.classList.toggle('holding', holding));
+document.querySelector('button')!.addEventListener('click', () => {
+  audio.resume(); // browsers allow sound only after a click
+  bridge.start();
+});
 addEventListener('contextmenu', (event) => event.preventDefault());
 addEventListener('resize', resize);
 resize();

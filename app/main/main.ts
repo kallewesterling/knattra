@@ -1,8 +1,8 @@
 import { app, BrowserWindow, ipcMain, Menu, powerSaveBlocker, session } from 'electron';
 import { join } from 'node:path';
 import type { AppState } from '../shared/messages';
-import { ExitWatcher, HOLD_MS } from './exits';
-import { isLocked, next, type StateEvent } from './state';
+import { ExitWatcher, HOLD_MS } from '../shared/exits';
+import { isLocked, next, type StateEvent } from '../shared/state';
 
 // Both ways out are detected here, not in the page, so they keep working when the page hangs.
 // This process only watches keys and must never cancel them: Chromium drops the key-up of a

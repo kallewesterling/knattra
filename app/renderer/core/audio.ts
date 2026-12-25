@@ -19,6 +19,10 @@ export class AudioEngine {
     this.out.connect(this.ctx.destination);
   }
 
+  resume(): void {
+    void this.ctx.resume();
+  }
+
   /** A soft bell. `x` runs from 0 to 1 over ten notes, C5 to A6, that all fit together. */
   chime(x: number): void {
     const step = Math.min(NOTES - 1, Math.floor(x * NOTES));

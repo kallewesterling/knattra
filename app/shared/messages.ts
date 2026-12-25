@@ -1,4 +1,4 @@
-// Types only: the sandboxed preload cannot load other files at run time.
+// Types only: the sandboxed preload imports this and cannot load other files at run time.
 
 export type AppState = 'setup' | 'play' | 'winddown' | 'night';
 

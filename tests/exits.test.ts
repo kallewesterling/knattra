@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ExitWatcher, EXIT_WORD } from '../app/main/exits';
+import { ExitWatcher, EXIT_WORD } from '../app/shared/exits';
 
 function type(watcher: ExitWatcher, codes: string[], gap = 200): boolean {
   let done = false;

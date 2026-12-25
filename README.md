@@ -19,6 +19,16 @@ npm start
 - **Lock and unlock:** hold Q and P for two seconds.
 - **Quit:** type `vuxen`.
 
+## Preview in a browser
+
+```
+npm run preview -- --host ADDRESS --port 8810
+```
+
+The same scene and the same two ways out, on any system with a browser. It is for looking at the
+toy, not for a child: nothing is locked, Escape leaves fullscreen, and `vuxen` goes back to the
+start panel.
+
 ## Test
 
 ```
@@ -34,9 +44,9 @@ tested by hand and recorded in [docs/LEAKS.md](docs/LEAKS.md).
 
 ## Layout
 
-- `app/main/` — window, state machine, and the two ways out, which work even if the page hangs
+- `app/main/` — the Electron window; it watches for the ways out, so they work even if the page hangs
 - `app/renderer/` — the page: keyboard model, sound, and a placeholder scene until Hagen (M2)
-- `app/shared/` — types used by both
+- `app/shared/` — the state machine and the two ways out, used by Electron and the browser preview
 - `tests/`, `docs/`
 
 The spec, dossier and devlog are in the Longhi-Westerling vault under `CLAUDETE/knattra/`.

@@ -9,6 +9,7 @@
   "scripts": {
     "build": "tsc -p app/main && vite build",
     "start": "npm run build && electron .",
+    "preview": "vite build && vite preview",
     "typecheck": "tsc -p app/main --noEmit && tsc -p tsconfig.json",
     "test": "vitest run",
     "storm": "npm run build && node tests/storm.mjs"
