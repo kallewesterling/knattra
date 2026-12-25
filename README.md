@@ -33,7 +33,7 @@ each time it starts.
 | **Havet** | One of eight sea animals |
 | **Vägen** | A car, bus, train, boat, plane... |
 | **Speldosan** | A bell rings. Space plays a whole tune, one note a press |
-| **Ord** | A picture, its letter and its Swedish word |
+| **Ord** | A moving picture, its letter and its Swedish word; up to four words a letter |
 
 Summer, autumn or winter. The sun sets after 5, 10, 15 or 20 minutes, or never. The start panel has a
 page for recording your own voice over the built-in one. Settings and recordings are kept in
@@ -57,7 +57,7 @@ npm run typecheck
 npm run storm      # drives the real app: both ways out, a hung page, 100,000 random keys
 ```
 
-`npm run storm` takes check names (`hold`, `hung`, `sigterm`, `crash`, `record`, `storm`), and
+`npm run storm` takes check names (`hold`, `hung`, `sigterm`, `crash`, `record`, `words`, `storm`), and
 `KNATTRA_SCENE` picks the scene. It runs without the desktop lock. With no screen, set
 `KNATTRA_ELECTRON_ARGS="--ozone-platform=headless --ozone-override-screen-size=1536,960"`.
 

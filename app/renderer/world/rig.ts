@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { ball, C, group, hoop } from './kit';
 
+/** Stands and walks, hangs in the air, or has an engine that shakes. */
+export type Style = 'walk' | 'float' | 'drive';
+
 /** A creature or thing the scenes can move. It stands on y = 0 and faces +z, toward the child. */
 export interface Rig {
   root: THREE.Group;
@@ -14,6 +17,9 @@ export interface Rig {
   eyes: THREE.Object3D[];
   mouth: THREE.Object3D;
   wheels: THREE.Object3D[];
+  style?: Style;
+  /** The model's own movement. `t` is in seconds and stops in sleep; `joy` is 1 just after a press. */
+  move?: (t: number, joy: number) => void;
 }
 
 export function rig(parts: Partial<Omit<Rig, 'root'>> & { body: THREE.Group }): Rig {

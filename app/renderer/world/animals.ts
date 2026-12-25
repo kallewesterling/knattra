@@ -17,7 +17,7 @@ interface Shape {
   neck?: number;
 }
 
-function fourLegs(s: Shape): Rig & { headGroup: THREE.Group; top: number } {
+export function fourLegs(s: Shape): Rig & { headGroup: THREE.Group; top: number } {
   const [w, h, l] = s.body;
   const y = s.leg.h + h * 0.72;
   const body = group(ball(s.color, s.body, [0, y, 0]));
@@ -53,7 +53,7 @@ function fourLegs(s: Shape): Rig & { headGroup: THREE.Group; top: number } {
 }
 
 /** A pair of ears hung at their base, so they can flick. */
-function ears(on: { headGroup: THREE.Group; flaps: THREE.Object3D[] }, x: number, y: number, z: number, tilt: number,
+export function ears(on: { headGroup: THREE.Group; flaps: THREE.Object3D[] }, x: number, y: number, z: number, tilt: number,
   make: () => THREE.Object3D): void {
   for (const side of [-1, 1]) {
     const ear = group(make());
@@ -65,7 +65,7 @@ function ears(on: { headGroup: THREE.Group; flaps: THREE.Object3D[] }, x: number
     on.flaps.push(ear);
   }
 }
-const nostrils = (color: string, x: number, y: number, z: number, r: number): THREE.Object3D =>
+export const nostrils = (color: string, x: number, y: number, z: number, r: number): THREE.Object3D =>
   group(...[-1, 1].map((side) => ball(color, [r, r * 1.3, r * 0.5], [side * x, y, z])));
 
 export function ko(): Rig {
@@ -359,7 +359,7 @@ function swimmer(body: THREE.Group, x: number, y: number, z: number, r: number, 
 }
 /** Turned a little, so both the face and the side show. */
 const TURN = 0.75;
-const quarter = (a: Rig): Rig => {
+export const quarter = (a: Rig): Rig => {
   const inner = group(...a.body.children);
   inner.rotation.y = TURN;
   a.body.add(inner);
@@ -461,23 +461,4 @@ export function sjostjarna(): Rig {
   });
   // Only the two upper arms wave.
   return swimmer(body, 0.17, 1.02, 0.22, 0.085, [0.84, 0.24, 0.13], { flaps: [flaps[1]!, flaps[4]!] });
-}
-export function orm(): Rig {
-  const coat = '#6fbf55';
-  const at = (i: number): [number, number, number] => [Math.sin(i * 0.85) * 0.45 * (1 - i / 14), 0.2, 0.2 - i * 0.24];
-  const body = group();
-  for (let i = 0; i < 12; i++) {
-    const t = i / 11;
-    body.add(tube(i % 2 ? '#4f9a3d' : coat, [at(i), at(i + 0.5), at(i + 1)], 0.24 - t * 0.14));
-  }
-  body.add(tube(coat, [at(0), [0, 0.5, 0.42], [0, 0.95, 0.42]], 0.23));
-  const head = put(group(ball(coat, [0.4, 0.34, 0.42]), rod(C.red, 0.03, 0.34, [0, -0.14, 0.52], [Math.PI / 2 + 0.3, 0, 0])), [0, 1.15, 0.52]);
-  const pair = eyes(0.2, 0.12, 0.3, 0.09), lips = mouth(-0.12, 0.37, 0.13);
-  head.add(...pair, lips);
-  body.add(head);
-  const inner = group(...body.children);
-  inner.rotation.y = 0.5;
-  inner.scale.setScalar(1.15);
-  body.add(inner);
-  return rig({ body, head, eyes: pair, mouth: lips });
 }

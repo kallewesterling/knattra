@@ -155,6 +155,36 @@ async function record() {
   await app.close();
 }
 
+/** In Ord a letter brings its next word each time, and keys without a letter never say a word again. */
+async function words() {
+  const { app, page } = await launch();
+  await page.click('text=Bilder och ord');
+  await page.evaluate(() => {
+    window.spoken = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (!this.loop) window.spoken.push(this.buffer.duration.toFixed(3)); // effects loop or are made of tones
+      return start.apply(this, args);
+    };
+  });
+  await page.click('#setup .start');
+  await inState(page, 'play');
+  await page.waitForTimeout(1500); // the voice files load
+  const press = async (key) => {
+    await page.evaluate(() => (window.spoken = []));
+    await page.keyboard.press(key);
+    await page.waitForTimeout(1500);
+    return page.evaluate(() => window.spoken);
+  };
+  const said = [];
+  for (let i = 0; i < 4; i++) said.push(...(await press('KeyK')));
+  assert.equal(said.length, 4, 'a press does not say one word');
+  assert.equal(new Set(said).size, 4, 'four presses do not bring four words');
+  for (const key of ['Space', 'Enter', 'Backspace', 'Comma', 'Minus', 'Tab', 'ShiftLeft', 'ArrowLeft']) assert.deepEqual(await press(key), [], `${key} says something`);
+  assert.equal((await press('Digit0')).length, 1, 'zero has no name');
+  await app.close();
+}
+
 async function storm() {
   const { app, page } = await launch();
   await page.click('#setup .start');
@@ -210,7 +240,7 @@ async function storm() {
   assert.ok(await closed, 'the exit word did not quit after the storm');
 }
 
-const checks = { hold, hung, sigterm, crash, record, storm };
+const checks = { hold, hung, sigterm, crash, record, words, storm };
 const names = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks);
 for (const name of names) {
   await checks[name]();

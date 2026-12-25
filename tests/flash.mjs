@@ -49,7 +49,7 @@ async function check(scene, season) {
   }));
   let ended = false;
   result.finally(() => (ended = true)).catch(() => {});
-  const keys = ['Space', 'Enter', 'Backspace', ...'QWERTYUIOPASDFGHJKLZCBNM'.split('').map((k) => `Key${k}`), 'Digit1', 'Digit9'];
+  const keys = ['Space', 'Enter', 'Backspace', ...'QWERTYUIOPASDFGHJKLZCBNM'.split('').map((k) => `Key${k}`), 'Digit1', 'Digit9', 'Digit0', 'KeyX', 'Comma', 'Period', 'Minus', 'Tab', 'ArrowLeft', 'ShiftLeft'];
   for (let i = 0; !ended; i++) await page.keyboard.press(keys[(i * 7) % keys.length], { delay: 8 }).catch(() => {});
   const { worst, frames, biggest } = await result;
   console.log(`${scene}, ${season}: ${frames} frames, at most ${biggest} flashes a second in one square, ` +
@@ -57,6 +57,6 @@ async function check(scene, season) {
   assert.ok(frames > 300, 'too few frames to judge');
   assert.ok(worst < 0.1, `${scene} flashes`);
 }
-await Promise.all([['hagen', 'sommar'], ['hagen', 'vinter'], ['havet', 'sommar'], ['vagen', 'host'], ['speldosan', 'sommar'], ['ord', 'vinter']]
+await Promise.all([['hagen', 'sommar'], ['hagen', 'vinter'], ['havet', 'sommar'], ['vagen', 'host'], ['speldosan', 'sommar'], ['ord', 'vinter'], ['ord', 'sommar']]
   .map((one) => check(...one)));
 await browser.close();

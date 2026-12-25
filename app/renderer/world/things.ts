@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 import { ball, block, C, drum, group, hoop, mat, put, rod, tube } from './kit';
 import { eyes, mouth, rig, type Rig } from './rig';
-import { apa, asna, elefant, fisk, gris, hund, igelkott, katt, nalle, orm, rav, uggla, zebra } from './animals';
 
 // ---------- things for Ord, about two and a half high, standing on y = 0 ----------
-const thing = (...parts: THREE.Object3D[]): Rig => rig({ body: group(...parts) });
-function lathe(color: string, outline: [number, number][]): THREE.Mesh {
+export const thing = (...parts: THREE.Object3D[]): Rig => rig({ body: group(...parts) });
+export function lathe(color: string, outline: [number, number][]): THREE.Mesh {
   const curve = new THREE.SplineCurve(outline.map(([x, y]) => new THREE.Vector2(x, y)));
   const made = new THREE.Mesh(new THREE.LatheGeometry(curve.getPoints(48), 48), mat(color));
   (made.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
@@ -13,7 +12,7 @@ function lathe(color: string, outline: [number, number][]): THREE.Mesh {
   return made;
 }
 
-const boll = (): Rig => {
+export const boll = (): Rig => {
   // Six coloured wedges, like a beach ball.
   const parts = [C.red, C.white, C.blue, C.yellow, C.green, C.white].map((color, i) => {
     const wedge = new THREE.Mesh(new THREE.SphereGeometry(1.1, 12, 32, (i * Math.PI) / 3, Math.PI / 3), mat(color));
@@ -22,7 +21,7 @@ const boll = (): Rig => {
   });
   return thing(put(group(...parts, ball(C.white, [0.2, 0.06, 0.2], [0, 1.08, 0])), [0, 1.1, 0], [0.45, 0.3, -0.25]));
 };
-const cykel = (): Rig => {
+export const cykel = (): Rig => {
   const wheel = (z: number): THREE.Group => {
     const spokes = [0, 1, 2, 3].map((i) => rod(C.grey, 0.018, 1.2, [0, 0, 0], [0, 0, (i * Math.PI) / 4]));
     return put(group(hoop(C.black, 0.62, 0.085), ball(C.darkGrey, 0.1), ...spokes), [z, 0.7, 0]);
@@ -36,7 +35,7 @@ const cykel = (): Rig => {
     rod(C.grey, 0.045, 0.75, [0.7, 1.8, 0], [Math.PI / 2, 0, 0]), rod(C.black, 0.07, 0.24, [0.7, 1.8, 0.36], [Math.PI / 2, 0, 0]),
     rod(C.black, 0.07, 0.24, [0.7, 1.8, -0.36], [Math.PI / 2, 0, 0]), ball(C.darkGrey, 0.17, [0.02, 0.66, 0])), wheels };
 };
-const docka = (): Rig => {
+export const docka = (): Rig => {
   const skin = '#f2c29b', hair = '#8a4b2b';
   const head = put(group(ball(skin, [0.6, 0.58, 0.55]), ball(hair, [0.66, 0.52, 0.58], [0, 0.18, -0.1]),
     ball(C.pink, [0.12, 0.08, 0.05], [-0.33, -0.14, 0.43]), ball(C.pink, [0.12, 0.08, 0.05], [0.33, -0.14, 0.43])), [0, 1.95, 0]);
@@ -47,7 +46,7 @@ const docka = (): Rig => {
   return { ...thing(drum(C.blue, 0.26, 0.72, 0.95, [0, 0.92, 0]), ball(C.white, 0.07, [0, 1.2, 0.33]), ball(C.white, 0.07, [0, 0.95, 0.46]), head, ...flaps,
     ...[-1, 1].flatMap((side) => [rod(skin, 0.12, 0.55, [side * 0.22, 0.32, 0]), ball(C.red, [0.16, 0.12, 0.23], [side * 0.22, 0.1, 0.06])])), head, eyes: pair, mouth: lips, flaps };
 };
-const jordgubbe = (): Rig => {
+export const jordgubbe = (): Rig => {
   const berry = lathe(C.red, [[0.001, 0], [0.4, 0.25], [0.85, 1.05], [0.88, 1.5], [0.5, 1.85], [0.001, 1.88]]);
   const seeds = Array.from({ length: 44 }, (_, i) => {
     const y = 0.35 + (i % 11) * 0.13, a = i * 2.39996;
@@ -60,14 +59,17 @@ const jordgubbe = (): Rig => {
   });
   return thing(berry, ...seeds, ...leaves, tube(C.darkGreen, [[0, 1.85, 0], [0.03, 2.1, 0], [0.16, 2.3, 0]], 0.07));
 };
-const lampa = (): Rig => {
+export const lampa = (): Rig => {
   const glow = ball('#fff3b8', 0.36, [0, 1.6, 0]);
   glow.material = new THREE.MeshBasicMaterial({ color: '#fff3b8' });
   glow.castShadow = false;
-  return thing(drum(C.blue, 0.5, 0.62, 0.18, [0, 0.09, 0]), rod(C.blue, 0.1, 1.5, [0, 0.8, 0]), glow,
-    lathe(C.yellow, [[0.95, 1.35], [0.8, 1.75], [0.55, 2.25], [0.42, 2.4]]));
+  const top = put(group(put(group(glow, lathe(C.yellow, [[0.95, 1.35], [0.8, 1.75], [0.55, 2.25], [0.42, 2.4]])), [0, -1.4, 0])), [0, 1.4, 0]);
+  return { ...thing(drum(C.blue, 0.5, 0.62, 0.18, [0, 0.09, 0]), rod(C.blue, 0.1, 1.5, [0, 0.8, 0]), top), move: (t, joy) => { // it nods, and the light swells
+    top.rotation.z = Math.sin(t * 1.5) * (0.16 + joy * 0.1);
+    glow.scale.setScalar(0.36 + Math.sin(t * 1.5) * 0.06);
+  } };
 };
-const mane = (): Rig => {
+export const mane = (): Rig => {
   const outline = new THREE.Shape();
   outline.absarc(0, 0, 1.2, Math.PI * 0.32, Math.PI * 1.68, false);
   outline.absarc(0.62, 0, 1.0, Math.PI * 1.56, Math.PI * 0.44, true);
@@ -77,33 +79,45 @@ const mane = (): Rig => {
   const face = put(group(...pair, lips), [-0.72, 0.22, 0]);
   for (const eye of pair) eye.position.z = 0.42;
   const star = (x: number, y: number, s: number): THREE.Mesh => ball(C.cream, [s, s, s * 0.5], [x, y, 0.1]);
-  return { ...thing(put(group(moon, face, star(0.55, 0.45, 0.13), star(0.85, -0.2, 0.1), star(0.4, -0.35, 0.07)), [0.2, 1.4, 0], [0, 0, -0.2])), eyes: pair, mouth: lips };
+  const stars = [star(0.55, 0.45, 0.13), star(0.85, -0.2, 0.1), star(0.4, -0.35, 0.07)];
+  const all = put(group(moon, face, ...stars), [0.2, 1.4, 0], [0, 0, -0.2]);
+  return { ...thing(all), eyes: pair, mouth: lips, move: (t, joy) => { // rocks like a cradle
+    all.rotation.z = -0.2 + Math.sin(t * 1.2) * (0.16 + joy * 0.1);
+    stars.forEach((one, i) => one.scale.setScalar([0.13, 0.1, 0.07][i]! * (1 + 0.3 * Math.sin(t * 1.8 + i * 2))));
+  } };
 };
-const paron = (): Rig => thing(lathe('#b9cc4f', [[0.001, 0.02], [0.6, 0.1], [0.9, 0.7], [0.62, 1.35], [0.4, 1.8], [0.2, 2.02], [0.001, 2.04]]),
+export const paron = (): Rig => thing(lathe('#b9cc4f', [[0.001, 0.02], [0.6, 0.1], [0.9, 0.7], [0.62, 1.35], [0.4, 1.8], [0.2, 2.02], [0.001, 2.04]]),
   tube(C.darkBrown, [[0, 2, 0], [0.04, 2.2, 0], [0.15, 2.4, 0]], 0.055), ball(C.green, [0.33, 0.05, 0.15], [0.4, 2.3, 0], [0, 0.3, 0.35]));
-const apple = (): Rig => thing(lathe(C.red, [[0.001, 0.16], [0.35, 0.02], [0.85, 0.4], [1.08, 1.05], [0.88, 1.65], [0.4, 1.82], [0.001, 1.6]]),
+export const apple = (): Rig => thing(lathe(C.red, [[0.001, 0.16], [0.35, 0.02], [0.85, 0.4], [1.08, 1.05], [0.88, 1.65], [0.4, 1.82], [0.001, 1.6]]),
   tube(C.darkBrown, [[0, 1.6, 0], [0.03, 1.95, 0], [0.12, 2.2, 0]], 0.06), ball(C.green, [0.37, 0.05, 0.17], [0.42, 2.08, 0], [0, 0.3, 0.35]));
-const sol = (): Rig => {
+export const sol = (): Rig => {
   const rays = Array.from({ length: 12 }, (_, i) => {
     const a = (i / 12) * Math.PI * 2;
     return rod(C.orange, 0.1, 0.42, [Math.cos(a) * 1.18, Math.sin(a) * 1.18, 0], [0, 0, a - Math.PI / 2]);
   });
+  const crown = group(...rays);
   const pair = eyes(0.28, 0.12, 0.3, 0.1), lips = mouth(-0.22, 0.32, 0.2);
-  const face = group(ball(C.yellow, [0.86, 0.86, 0.36]), ...pair, lips, ...rays,
+  const face = group(ball(C.yellow, [0.86, 0.86, 0.36]), ...pair, lips, crown,
     ball(C.orange, [0.13, 0.08, 0.05], [-0.5, -0.12, 0.27]), ball(C.orange, [0.13, 0.08, 0.05], [0.5, -0.12, 0.27]));
-  return { ...thing(put(face, [0, 1.45, 0])), eyes: pair, mouth: lips };
+  return { ...thing(put(face, [0, 1.45, 0])), eyes: pair, mouth: lips, move: (t, joy) => { // the rays go round
+    crown.rotation.z = -t * 0.4;
+    crown.scale.setScalar(1 + Math.sin(t * 1.8) * 0.04 + joy * 0.08);
+  } };
 };
-const vante = (): Rig => thing(ball(C.blue, [0.68, 0.85, 0.32], [0, 1.5, 0]), block(C.blue, [1.22, 0.9, 0.56], [0, 1.0, 0], 0.27),
+export const vante = (): Rig => thing(ball(C.blue, [0.68, 0.85, 0.32], [0, 1.5, 0]), block(C.blue, [1.22, 0.9, 0.56], [0, 1.0, 0], 0.27),
   ball(C.blue, [0.26, 0.5, 0.25], [0.78, 1.2, 0], [0, 0, -0.6]), block(C.white, [1.32, 0.45, 0.66], [0, 0.42, 0], 0.2),
   ...[-0.38, 0, 0.38].map((x) => ball(C.white, [0.09, 0.09, 0.05], [x, 1.35, 0.3])), ball(C.red, [0.14, 0.14, 0.06], [0, 1.75, 0.28]));
-const yoghurt = (): Rig => {
+export const yoghurt = (): Rig => {
   const pot = drum(C.white, 0.82, 0.6, 1.35, [0, 0.7, 0]);
   const berries: [number, number][] = [[-0.3, 0.2], [0.25, 0.32], [0.08, -0.3]];
-  return thing(pot, drum(C.pink, 0.79, 0.68, 0.6, [0, 0.72, 0.012]), hoop(C.white, 0.82, 0.07, [0, 1.38, 0], [Math.PI / 2, 0, 0]),
+  const spoon = put(group(rod(C.grey, 0.055, 1.5, [0, 0.7, 0])), [0, 1.2, 0]);
+  return { ...thing(pot, drum(C.pink, 0.79, 0.68, 0.6, [0, 0.72, 0.012]), hoop(C.white, 0.82, 0.07, [0, 1.38, 0], [Math.PI / 2, 0, 0]),
     ball('#fff2f2', [0.78, 0.2, 0.78], [0, 1.36, 0]), ...berries.map(([x, z]) => ball(C.red, 0.15, [x, 1.56, z])),
-    rod(C.grey, 0.055, 1.5, [0.5, 1.85, -0.1], [0, 0, -0.42]), ball(C.red, [0.2, 0.22, 0.06], [0, 0.72, 0.72]));
+    spoon, ball(C.red, [0.2, 0.22, 0.06], [0, 0.72, 0.72])), move: (t) => { // it stirs itself
+    spoon.rotation.set(Math.sin(t * 1.7) * 0.36, 0, Math.cos(t * 1.7) * 0.36);
+  } };
 };
-const ora = (): Rig => {
+export const ora = (): Rig => {
   const skin = '#f0bd98', inner = '#d99778';
   return thing(ball(skin, [0.72, 0.95, 0.26], [0, 1.55, 0]), ball(skin, [0.42, 0.45, 0.26], [-0.12, 0.62, 0]),
     tube(skin, [[-0.42, 1.2, 0.2], [-0.52, 1.8, 0.22], [-0.1, 2.3, 0.22], [0.42, 2.05, 0.22], [0.5, 1.5, 0.2], [0.22, 1.05, 0.2], [0.05, 0.6, 0.18]], 0.14),
@@ -115,15 +129,15 @@ const ora = (): Rig => {
 const wheel = (x: number, r: number, z: number): THREE.Group => put(group(
   drum(C.black, r, r, 0.3, [0, 0, 0], [Math.PI / 2, 0, 0]), drum(C.cream, r * 0.5, r * 0.5, 0.33, [0, 0, 0], [Math.PI / 2, 0, 0]),
   ball(C.darkGrey, [r * 0.13, r * 0.13, 0.18], [0, r * 0.3, 0])), [x, r, z]);
-const pairOf = (x: number, r: number, z: number): THREE.Group[] => [wheel(x, r, z), wheel(x, r, -z)];
+export const pairOf = (x: number, r: number, z: number): THREE.Group[] => [wheel(x, r, z), wheel(x, r, -z)];
 /** Vehicles are seen from the side, going right, and turned a little toward the child. */
-function vehicle(wheels: THREE.Group[], ...parts: THREE.Object3D[]): Rig {
+export function vehicle(wheels: THREE.Group[], ...parts: THREE.Object3D[]): Rig {
   const inner = group(...wheels, ...parts);
   inner.rotation.y = -0.35;
   return { ...rig({ body: group(inner) }), wheels };
 }
-const glassBlock = (size: [number, number, number], at: [number, number, number]): THREE.Mesh => block(C.glass, size, at, 0.1);
-const lights = (x: number, y: number, z: number, color: string = C.yellow): THREE.Mesh[] => [ball(color, [0.09, 0.15, 0.15], [x, y, z]), ball(color, [0.09, 0.15, 0.15], [x, y, -z])];
+export const glassBlock = (size: [number, number, number], at: [number, number, number]): THREE.Mesh => block(C.glass, size, at, 0.1);
+export const lights = (x: number, y: number, z: number, color: string = C.yellow): THREE.Mesh[] => [ball(color, [0.09, 0.15, 0.15], [x, y, z]), ball(color, [0.09, 0.15, 0.15], [x, y, -z])];
 
 export const bil = (): Rig => vehicle([...pairOf(-0.78, 0.36, 0.52), ...pairOf(0.78, 0.36, 0.52)],
   block(C.red, [2.6, 0.72, 1.15], [0, 0.72, 0], 0.32), block(C.red, [1.45, 0.75, 1.02], [-0.12, 1.3, 0], 0.32),
@@ -174,11 +188,4 @@ export const bat = (): Rig => {
   inner.children[1]!.scale.set(1.47, 1, 0.66);
   inner.rotation.y = -0.35;
   return rig({ body: group(inner) });
-};
-
-export const MODELS: Record<string, () => Rig> = {
-  'ord-apa': apa, 'ord-boll': boll, 'ord-cykel': cykel, 'ord-docka': docka, 'ord-elefant': elefant, 'ord-fisk': fisk,
-  'ord-gris': gris, 'ord-hund': hund, 'ord-igelkott': igelkott, 'ord-jordgubbe': jordgubbe, 'ord-katt': katt, 'ord-lampa': lampa,
-  'ord-mane': mane, 'ord-nalle': nalle, 'ord-orm': orm, 'ord-paron': paron, 'ord-rav': rav, 'ord-sol': sol, 'ord-tag': tag,
-  'ord-uggla': uggla, 'ord-vante': vante, 'ord-yoghurt': yoghurt, 'ord-zebra': zebra, 'ord-asna': asna, 'ord-apple': apple, 'ord-ora': ora,
 };

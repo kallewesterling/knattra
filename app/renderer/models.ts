@@ -1,19 +1,28 @@
-// A contact sheet of every model, for looking at while drawing them (npm run models).
-import * as animals from './world/animals';
-import * as things from './world/things';
+// A contact sheet of every picture in Ord, moving, for looking at while drawing them (npm run models).
+// ?page=1 is the next fifteen, ?only=orm,al shows just those, ?t=3 stops the movement there.
+import { Actor } from './world/actor';
 import { Stage } from './world/stage';
-import { put } from './world/kit';
+import { MODELS } from './world/words';
 
-const page = Number(new URLSearchParams(location.search).get('page') ?? 0);
-const { MODELS, ...vehicles } = things;
-const all = [...Object.values(animals), ...Object.values(vehicles), ...Object.values(MODELS)]
-  .filter((make, i, list) => list.indexOf(make) === i) as (() => import('./world/rig').Rig)[];
+const query = new URLSearchParams(location.search);
+const page = Number(query.get('page') ?? 0), only = query.get('only')?.split(','), stop = query.get('t');
+const names = Object.keys(MODELS).filter((id) => id.startsWith('ord-')).filter((id) => !only || only.includes(id.slice(4)));
 const stage = new Stage(document.querySelector('canvas')!);
-all.slice(page * 15, page * 15 + 15).forEach((make, i) => {
-  stage.scene.add(put(make().root, [((i % 5) - 2) * 3.9, 6.3 - Math.floor(i / 5) * 3.6, -Math.floor(i / 5) * 0.2], [0.0, 0.25, 0]));
+const actors = names.slice(page * 15, page * 15 + 15).map((id, i) => {
+  const actor = new Actor(MODELS[id]!()).at(((i % 5) - 2) * 3.9, 6.3 - Math.floor(i / 5) * 3.6, -Math.floor(i / 5) * 0.2, 0.15);
+  actor.playful = true;
+  stage.scene.add(actor.rig.root);
+  return actor;
 });
-stage.camera.position.set(0, 5.5, 22);
-stage.camera.lookAt(0, 3.9, 0);
-const loop = (): void => { stage.render(0.016); requestAnimationFrame(loop); };
+const few = only !== undefined && names.length <= 5;
+stage.camera.position.set(0, few ? 8 : 5.5, few ? 13 : 22);
+stage.camera.lookAt(0, few ? 7.3 : 3.9, 0);
+const step = (dt: number): void => actors.forEach((actor) => actor.update(dt));
+if (stop !== null) for (let t = 0; t < Number(stop); t += 0.02) step(0.02);
+const loop = (): void => {
+  if (stop === null) step(0.016);
+  stage.render(0.016);
+  requestAnimationFrame(loop);
+};
 loop();
-document.title = `${all.length}`;
+document.title = `${names.length}`;
