@@ -5,7 +5,7 @@ import type { KeyEvent } from '../core/keyboard';
 import { Actor } from '../world/actor';
 import * as animals from '../world/animals';
 import { Island } from '../world/island';
-import { ball, block, C, clamp01, drum, group, put, rod, tube } from '../world/kit';
+import { ball, block, C, clamp01, drum, group, put, rod, scrap, tube } from '../world/kit';
 import { rig, type Rig } from '../world/rig';
 import { Sparks } from '../world/sparks';
 import { Surprises } from '../world/surprises';
@@ -93,6 +93,8 @@ export class Ord implements Scene {
   private t = 0;
   private shownAt = -9;
   private pending: KeyEvent | null = null;
+  /** The keys went quiet while a picture was waiting for room, so its word comes when it does. */
+  private hushed = false;
 
   constructor(private world: World) {
     this.island = new Island(world.settings.season);
@@ -103,6 +105,7 @@ export class Ord implements Scene {
   press(event: KeyEvent, sleepy: number): void {
     const { audio } = this.world;
     const { code } = event;
+    this.hushed = false;
     const now = this.shown.at(-1);
     if (!WORDS[code] && !BARE[code] && !/^Digit\d$/.test(code)) return this.surprises.press(event, sleepy);
     audio.hush();
@@ -166,12 +169,22 @@ export class Ord implements Scene {
     if (seconds) this.shown.at(-1)?.actor.speak(seconds - 0.4);
   }
   quiet(): void {
-    if (this.unsaid && this.world.settings.voice) this.speak();
+    if (this.pending) this.hushed = true;
+    else if (this.unsaid && this.world.settings.voice) this.speak();
   }
 
+  dispose(): void {
+    scrap(this.root);
+    for (const { root } of this.built.values()) scrap(root);
+    this.surprises.dispose();
+  }
   update(dt: number, sleepy: number): void {
     this.t += dt;
-    if (this.pending && this.t - this.shownAt >= HURRY_S) this.picture(this.pending.code);
+    if (this.pending && this.t - this.shownAt >= HURRY_S) {
+      this.picture(this.pending.code);
+      if (this.hushed) this.quiet();
+      this.hushed = false;
+    }
     this.island.update(dt);
     this.sparks.update(dt);
     this.surprises.update(dt);

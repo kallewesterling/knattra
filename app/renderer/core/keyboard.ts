@@ -56,6 +56,12 @@ export function positionOf(code: string): KeyPosition {
   return POSITIONS.get(code) ?? { kind: 'quiet', row: 4, x: 0.5 };
 }
 
+/** The key that lies where a finger touches the screen, from 0 to 1 both ways. */
+export function keyAt(x: number, y: number): string {
+  const [offset, codes] = ROWS[Math.max(0, Math.min(3, Math.floor(y * 4)))]!;
+  return codes[Math.max(0, Math.min(codes.length - 1, Math.floor(x * WIDTH - offset)))]!;
+}
+
 export class KeyboardModel {
   private lastEventAt = -Infinity;
   private recent: number[] = [];

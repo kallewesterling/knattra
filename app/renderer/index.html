@@ -2,7 +2,11 @@
 <html lang="sv">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="En lugn leksak för barn på ett till tre år och en vuxen bredvid. Varje tangent gör en liten sak." />
+    <meta name="theme-color" content="#79c8f2" />
+    <meta name="referrer" content="no-referrer" />
     <title>Knattra</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./style.css" />
@@ -12,7 +16,7 @@
     <div id="dark"><p>Esc: meny<small lang="en">Esc: menu</small></p></div>
     <div id="ring"></div>
     <aside id="tip">Avsluta: skriv <b>vuxen</b>, sedan <b>Esc</b><br />Meny: håll <b>Q</b> och <b>P</b><small lang="en">Exit: type <b>vuxen</b>, then <b>Esc</b>. Menu: hold <b>Q</b> and <b>P</b></small></aside>
-    <main id="setup"></main>
+    <main id="setup"><noscript><p class="broken">Knattra behöver JavaScript.</p></noscript></main>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

@@ -10,7 +10,7 @@ const [url, executablePath] = process.argv.slice(2);
 const browser = await chromium.launch({ executablePath, args: ['--use-angle=gl', '--ignore-gpu-blocklist'] });
 async function check(scene, season, weather, look, spin) {
   const page = await (await browser.newContext({ viewport: { width: 1536, height: 960 } })).newPage();
-  await page.addInitScript((s) => localStorage.setItem('settings', s), JSON.stringify({ scene, season, look, minutes: 5, trackpad: Boolean(spin) }));
+  await page.addInitScript((s) => localStorage.setItem('knattra.settings', s), JSON.stringify({ scene, season, look, minutes: 5, trackpad: Boolean(spin) }));
   // Without a weather the sun sets after 10 s and is down after 13. With one the clock is real:
   // clouds gather for 10 s, rain begins, and lightning comes at about 20 s and then every 14 to 26 s.
   await page.goto(weather ? `${url}?weather=${weather}` : `${url}?speed=30`);

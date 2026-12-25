@@ -1,5 +1,5 @@
-@import '@fontsource/andika/400.css';
-@import '@fontsource/andika/700.css';
+@import '@fontsource/andika/latin-400.css';
+@import '@fontsource/andika/latin-700.css';
 
 * { box-sizing: border-box; }
 :root { --ink: #2b3a42; --paper: #fffaf0; --line: #d9cfbb; --sun: #f8c93f; --soft: #5d6b72; }
@@ -60,9 +60,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .start:hover { background: #ffd65c; }
 .start.recording { background: #e2503f; color: #fff; }
 .plain { background: none; border: 0; padding: 0.3rem 0.6rem; text-decoration: underline; text-underline-offset: 0.2em; }
-.plain:disabled { opacity: 0.4; cursor: default; }
+:is(.start, .plain):disabled { opacity: 0.4; cursor: default; }
 .links { display: flex; justify-content: center; gap: 1rem; flex-wrap: wrap; }
 .exits { color: var(--soft); font-size: 0.85rem; }
+.broken { margin: auto; padding: 2rem; font-size: 1.2rem; }
 .notice { padding: 0.6rem 1rem; border-radius: 0.9rem; background: #fbdcd5; }
 
 .recorder { width: min(38rem, 92vw); border: 0; border-radius: 1.75rem; padding: 1.75rem 2rem; background: var(--paper); color: inherit; text-align: center; }
@@ -89,6 +90,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 body:not([data-state='setup']) { cursor: none; }
 body:not([data-state='setup']) * { pointer-events: none; }
 body:not([data-state='setup']) :is(#setup, .recorder) { display: none; }
+
+/* On a web page the tip is also a way out: a finger held on it does what Q and P do. */
+[data-web] { touch-action: none; }
+body[data-web]:not([data-state='setup']) :is(#tip, #tip *) { pointer-events: auto; }
+[data-web] #tip { padding: 1rem 1.25rem 2rem 2rem; top: 0; right: 0; }
 
 /* Fills around the edge while Q and P are held. The time matches HOLD_MS. */
 @property --filled { syntax: '<percentage>'; inherits: false; initial-value: 0%; }

@@ -19,6 +19,8 @@ export interface Scene {
   /** The keyboard has been quiet for a moment, so there is room to speak. */
   quiet(sleepy: number): void;
   update(dt: number, sleepy: number): void;
+  /** Gives back the graphics memory when another scene takes its place. */
+  dispose(): void;
 }
 /** How long the keys must rest before the voice speaks (spec §6.1). */
 export const QUIET_MS = 600;

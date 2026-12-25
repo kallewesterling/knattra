@@ -1,14 +1,17 @@
 // Types only: the sandboxed preload imports this and cannot load other files at run time.
 import type { Settings } from './settings';
 
-/** `goodnight` is the quick sunset after the exit word, and `dark` the black screen it ends in. */
-export type AppState = 'setup' | 'play' | 'winddown' | 'night' | 'goodnight' | 'dark';
-/** What keeps the desktop's own shortcuts away: working, not made for this system, or failed. */
-export type LockStatus = 'ready' | 'missing' | 'failed';
+/** `locking` lasts until the desktop is out of reach, so `play` always means locked where there is a lock.
+    `goodnight` is the quick sunset after the exit word, and `dark` the black screen it ends in. */
+export type AppState = 'setup' | 'locking' | 'play' | 'winddown' | 'night' | 'goodnight' | 'dark';
+/** What keeps the desktop's own shortcuts away: working, working but for the volume or notifications,
+    not made for this system, failed, or a web page, which can never have one. */
+export type LockStatus = 'ready' | 'partial' | 'missing' | 'failed' | 'web';
 
 /** What the preload script gives the page. */
 export interface Bridge {
-  onState(listener: (state: AppState) => void): void;
+  /** `age` is how long ago the state began, in ms: more than nothing when a page has crashed and come back. */
+  onState(listener: (state: AppState, age: number) => void): void;
   /** True while Q and P are held and the lock is about to toggle. */
   onHold(listener: (holding: boolean) => void): void;
   onLock(listener: (status: LockStatus) => void): void;
@@ -18,14 +21,16 @@ export interface Bridge {
   quit(): void;
   load(): Promise<Settings>;
   save(settings: Settings): void;
-  /** A sound file: the parent's own recording first, then the built-in one, or null. */
-  clip(id: string): Promise<ArrayBuffer | null>;
+  /** A sound file: the parent's own recording first, unless only the built-in one will do, or null. */
+  clip(id: string, builtIn?: boolean): Promise<ArrayBuffer | null>;
   /** Ids the parent has recorded. */
   recorded(): Promise<string[]>;
-  /** Null deletes the recording. */
-  record(id: string, sound: ArrayBuffer | null): Promise<void>;
+  /** Null deletes the recording. False if it was refused. */
+  record(id: string, sound: ArrayBuffer | null): Promise<boolean>;
   /** Speeds up the session clock in tests. */
   timeScale: number;
   /** Tests and tries: this weather comes at once and stays. */
   weather?: string;
+  /** On a web page there is no system volume to set, nowhere to keep recordings, and maybe no keyboard. */
+  web?: boolean;
 }

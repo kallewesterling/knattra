@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "private": true,
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.18"
   },
   "description": "A fullscreen keyboard toy for a one- to three-year-old and the adult beside them",
   "author": "Kalle Westerling",
@@ -12,14 +12,17 @@
     "build": "tsc -p app/main && vite build",
     "start": "npm run build && electron .",
     "models": "vite app/renderer",
-    "preview": "vite build && vite preview",
+    "web": "vite build --mode web",
+    "preview": "npm run web && vite preview --mode web",
     "typecheck": "tsc -p app/main --noEmit && tsc -p tsconfig.json",
     "test": "vitest run",
     "storm": "npm run build && node tests/storm.mjs",
     "leaks": "npm run build && python3 tests/leaks.py"
   },
   "devDependencies": {
+    "@elevenlabs/cli": "1.21.0",
     "@fontsource/andika": "^5.3.1",
+    "@types/node": "^22.20.8",
     "@types/three": "^0.188.0",
     "electron": "^45.8.2",
     "playwright-core": "^1.66.1",

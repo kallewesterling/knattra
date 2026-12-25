@@ -1,45 +1,63 @@
+import { LETTER_SOUNDS } from '../shared/content';
 import type { AppState, Bridge } from '../shared/messages';
 import { ExitWatcher, HOLD_MS } from '../shared/exits';
-import { clean, WINDDOWN_MS } from '../shared/settings';
+import { clean, WINDDOWN_MS, type Settings } from '../shared/settings';
 import { GOODNIGHT_MS, isLocked, next, type StateEvent } from '../shared/state';
 
+/** A name of its own: other pages on the same site share this storage. */
+const KEY = 'knattra.settings';
+
 /**
- * Stands in for Electron when the page is opened in an ordinary browser, to try the scenes out.
+ * Stands in for Electron when the page is opened in an ordinary browser, as a preview or published.
  * It is not a lock: the browser's and the desktop's own shortcuts still work.
  */
 export function browserBridge(): Bridge {
   const exits = new ExitWatcher();
   let state: AppState = 'setup';
   let timer: number | undefined;
-  let onState = (_state: AppState): void => {};
+  /** A finger on the tip in the corner does what Q and P do, as a touchscreen has no keys. */
+  let finger: number | undefined;
+  let onState = (_state: AppState, _age: number): void => {};
   let onHold = (_holding: boolean): void => {};
 
   const timeScale = Number(new URLSearchParams(location.search).get('speed')) || 1;
-  const stored = () => clean(JSON.parse(localStorage.getItem('settings') ?? 'null'));
+  /** The storage can be switched off, full or hold something else. The choices then last until the page closes. */
+  const stored = (): Settings => {
+    try {
+      return clean(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
+    } catch {
+      return clean(null);
+    }
+  };
+  let settings = stored();
   let clock: number | undefined;
 
   const enter = (newState: AppState): void => {
+    if (newState === state) return;
     state = newState;
-    onState(state);
+    onState(state, 0);
     clearTimeout(clock);
-    const { minutes } = stored();
+    if (state === 'locking') return advance('locked'); // there is nothing to wait for
+    const { minutes } = settings;
     if (state === 'play' && minutes) clock = setTimeout(() => advance('sunset'), (minutes * 60_000) / timeScale);
     if (state === 'winddown') clock = setTimeout(() => advance('asleep'), WINDDOWN_MS / timeScale);
     if (state === 'goodnight') clock = setTimeout(() => advance('asleep'), GOODNIGHT_MS);
-    // Fullscreen can be refused, for instance on a phone. The preview works without it.
-    if (isLocked(state)) document.documentElement.requestFullscreen?.().catch(() => {});
-    else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    // Fullscreen can be refused, for instance on a phone. The page works without it.
+    if (state === 'play') document.documentElement.requestFullscreen?.().catch(() => {});
+    else if (!isLocked(state) && document.fullscreenElement) document.exitFullscreen().catch(() => {});
   };
   const advance = (event: StateEvent): void => enter(next(state, event));
   const syncHold = (): void => {
-    if (exits.holdSince !== null && timer === undefined) {
+    const held = exits.holdSince !== null || finger !== undefined;
+    if (held && timer === undefined) {
       onHold(true);
       timer = setTimeout(() => {
         exits.consumeHold();
+        finger = undefined;
         syncHold();
         advance('toggle');
       }, HOLD_MS);
-    } else if (exits.holdSince === null && timer !== undefined) {
+    } else if (!held && timer !== undefined) {
       clearTimeout(timer);
       timer = undefined;
       onHold(false);
@@ -57,24 +75,56 @@ export function browserBridge(): Bridge {
     exits.up(key.code, performance.now());
     syncHold();
   });
+  document.querySelector('#tip')?.addEventListener('pointerdown', (event) => {
+    if (!isLocked(state)) return;
+    finger = (event as PointerEvent).pointerId;
+    syncHold();
+  });
+  for (const type of ['pointerup', 'pointercancel'] as const) {
+    addEventListener(type, (event) => {
+      if (event.pointerId !== finger) return;
+      finger = undefined;
+      syncHold();
+    });
+  }
   addEventListener('blur', () => {
     exits.clear();
+    finger = undefined;
     syncHold();
   });
 
   return {
     onState: (listener) => (onState = listener),
     onHold: (listener) => (onHold = listener),
-    onLock: (listener) => listener('missing'),
-    ready: () => onState(state),
+    onLock: (listener) => listener('web'),
+    ready: () => onState(state, 0),
     start: () => advance('start'),
     quit: () => enter('setup'),
-    load: async () => stored(),
-    save: (settings) => localStorage.setItem('settings', JSON.stringify(settings)),
-    clip: async () => null,
+    load: async () => settings,
+    save: (changed) => {
+      settings = clean(changed);
+      try {
+        localStorage.setItem(KEY, JSON.stringify(settings));
+      } catch {}
+    },
+    // Beside the page, wherever on a site it lies. Missing in `npm run models`, where notes do instead.
+    clip: async (id) => {
+      if (LETTER_SOUNDS.some((one) => one.id === id)) return null; // only a parent's own recording has them
+      // A phone on a train loses one now and then, and a sound that is lost stays silent.
+      for (let wait = 300; wait < 3000; wait *= 3) {
+        try {
+          const answer = await fetch(new URL(`audio/${encodeURIComponent(id)}.ogg`, document.baseURI));
+          if (answer.ok) return await answer.arrayBuffer();
+          if (answer.status < 500) return null;
+        } catch {}
+        await new Promise((done) => setTimeout(done, wait));
+      }
+      return null;
+    },
     recorded: async () => [],
-    record: async () => {},
+    record: async () => false,
     timeScale,
     weather: new URLSearchParams(location.search).get('weather') ?? undefined,
+    web: true,
   };
 }

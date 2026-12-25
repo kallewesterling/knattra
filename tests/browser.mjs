@@ -11,12 +11,24 @@ page.on('pageerror', (error) => errors.push(error.message));
 page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
 const inState = (state) => page.waitForSelector(`body[data-state=${state}]`);
 
+// Every sound, with its length in seconds; effects loop.
+await page.addInitScript(() => {
+  window.sounds = [];
+  const start = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (...args) {
+    window.sounds.push(this.loop ? 'effect' : this.buffer.duration);
+    return start.apply(this, args);
+  };
+});
 await page.goto(url);
+await page.waitForSelector('[data-ready]');
+assert.equal(await page.isVisible('text=Avsluta >> nth=0'), false, 'a page cannot quit');
 await page.click('#setup .start');
 await inState('play');
 assert.equal(await page.isVisible('#tip'), true, 'the exit tip is missing');
+await page.waitForTimeout(1500); // the sounds load
 await page.keyboard.press('g');
-await page.waitForTimeout(200);
+await page.waitForFunction(() => window.sounds.filter(Number).length >= 2, null, { timeout: 6000 }); // the animal and then its word
 await page.keyboard.press('q');
 await page.keyboard.press('p');
 await page.waitForTimeout(2300);
@@ -37,6 +49,68 @@ await inState('setup');
 await page.click('#setup .start');
 await page.keyboard.type('vuxenvuxen', { delay: 20 });
 await inState('setup');
+// Rain that was chosen in the menu begins in play, and is heard.
+await page.click('label:has-text("Regn")');
+await page.evaluate(() => (window.sounds = []));
+await page.click('#setup .start');
+await page.waitForFunction(() => window.sounds.includes('effect'), null, { timeout: 12_000 });
+await page.close();
+
+// Many sessions do not fill the graphics memory.
+const long = await browser.newPage();
+await long.addInitScript(() => {
+  window.live = 0;
+  for (const [name, by] of [['createBuffer', 1], ['deleteBuffer', -1]]) {
+    const real = WebGL2RenderingContext.prototype[name];
+    WebGL2RenderingContext.prototype[name] = function (...args) { window.live += by; return real.apply(this, args); };
+  }
+});
+await long.goto(url);
+const sessions = async (count) => {
+  for (let i = 0; i < count; i++) {
+    await long.click('#setup .start');
+    await long.waitForSelector('body[data-state=play]');
+    await long.waitForTimeout(150);
+    await long.keyboard.type('vuxenvuxen');
+    await long.waitForSelector('body[data-state=setup]');
+  }
+  return long.evaluate(() => window.live);
+};
+for (const scene of ['Hagen', 'Havet', 'Ord']) {
+  await long.click(`.cards label:has-text("${scene}")`);
+  const before = await sessions(3), after = await sessions(6);
+  console.log(`  ${scene}: ${before} buffers after 3 sessions, ${after} after 9`);
+  // Which pictures happen to be showing makes a difference of a few tens.
+  assert.ok(after < before + 60, `${scene} leaves graphics memory behind`);
+}
+await long.close();
+
+// Without a keyboard: a tap is a key, and a finger held on the tip is the way out.
+const phone = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 } });
+const touch = await phone.newPage();
+touch.on('pageerror', (error) => errors.push(error.message));
+await touch.goto(url);
+await touch.evaluate(() => localStorage.setItem('knattra.settings', '{broken'));
+await touch.reload(); // what is stored may be damaged
+await touch.tap('#setup .start');
+await touch.waitForSelector('body[data-state=play]');
+await touch.touchscreen.tap(300, 200);
+const tip = await touch.locator('#tip').boundingBox();
+const at = { clientX: tip.x + tip.width / 2, clientY: tip.y + tip.height / 2, pointerId: 7, pointerType: 'touch', bubbles: true };
+await touch.dispatchEvent('#tip', 'pointerdown', at);
+await touch.waitForTimeout(800);
+await touch.dispatchEvent('#tip', 'pointerup', at);
+await touch.waitForTimeout(1800);
+assert.equal(await touch.evaluate(() => document.body.dataset.state), 'play', 'a tap on the tip ends the play');
+await touch.dispatchEvent('#tip', 'pointerdown', at);
+await touch.waitForSelector('body[data-state=setup]');
+await phone.close();
+
+// Where 3D graphics cannot start, the page says so.
+const bare = await browser.newPage();
+await bare.addInitScript(() => (HTMLCanvasElement.prototype.getContext = () => null));
+await bare.goto(url);
+await bare.waitForSelector('text=Knattra kunde inte starta');
 assert.deepEqual(errors, []);
 await browser.close();
 console.log('ok browser');

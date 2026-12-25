@@ -26,14 +26,16 @@ const LEVEL = 0.2;
 export class AudioEngine {
   private ctx = new AudioContext({ latencyHint: 'interactive' });
   private master = new GainNode(this.ctx, { gain: 1 });
+  /** After the limiter, which would otherwise turn a quieter evening up again. */
+  private evening = new GainNode(this.ctx, { gain: 1 });
   private limiter = new DynamicsCompressorNode(this.ctx, { threshold: -14, knee: 4, ratio: 20, attack: 0.002, release: 0.2 });
   private noise: AudioBuffer;
   private voices: GainNode[] = [];
   private clips = new Map<string, AudioBuffer | null>();
-  private speech: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private speech: { sources: AudioBufferSourceNode[]; gain: GainNode } | null = null;
 
-  constructor(private load: (id: string) => Promise<ArrayBuffer | null>) {
-    this.master.connect(this.limiter).connect(this.ctx.destination);
+  constructor(private load: (id: string, builtIn?: boolean) => Promise<ArrayBuffer | null>) {
+    this.master.connect(this.limiter).connect(this.evening).connect(this.ctx.destination);
     this.noise = new AudioBuffer({ length: this.ctx.sampleRate, sampleRate: this.ctx.sampleRate });
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -44,17 +46,26 @@ export class AudioEngine {
   }
   /** 1 is full, lower as the evening comes. */
   loudness(level: number): void {
-    this.master.gain.setTargetAtTime(level, this.ctx.currentTime, 0.5);
+    this.evening.gain.setTargetAtTime(level, this.ctx.currentTime, 0.5);
   }
 
   async prepare(ids: string[]): Promise<void> {
     await Promise.all(ids.map(async (id) => {
       if (this.clips.has(id)) return;
+      // A recording that has been damaged must not take the built-in voice with it.
       const bytes = await this.load(id);
-      let sound: AudioBuffer | null = null;
-      if (bytes) sound = await this.ctx.decodeAudioData(new Uint8Array(bytes).slice().buffer).catch(() => null);
+      const sound = (await this.decode(bytes)) ?? (bytes && (await this.decode(await this.load(id, true))));
       this.clips.set(id, sound && this.trim(sound));
     }));
+  }
+  private async decode(bytes: ArrayBuffer | null): Promise<AudioBuffer | null> {
+    if (!bytes) return null;
+    return this.ctx.decodeAudioData(new Uint8Array(bytes).slice().buffer).catch(() => null);
+  }
+  /** Whether there is anything to hear in a recording. */
+  async audible(bytes: ArrayBuffer): Promise<boolean> {
+    const sound = await this.decode(bytes);
+    return sound !== null && sound.duration >= 0.2 && sound.getChannelData(0).some((x) => Math.abs(x) >= 0.01);
   }
   /** Cuts the silence at both ends, which a home recording always has, and evens out the loudness. */
   private trim(sound: AudioBuffer): AudioBuffer {
@@ -89,25 +100,27 @@ export class AudioEngine {
   /** Speech has a channel of its own: a new line ends the one before, so it never talks over itself. */
   say(...ids: string[]): number {
     this.hush();
+    const gain = new GainNode(this.ctx, { gain: 1 }), sources: AudioBufferSourceNode[] = [];
+    gain.connect(this.master);
     let at = this.ctx.currentTime + 0.02, total = 0;
     for (const id of ids) {
       const buffer = this.clips.get(id);
       if (!buffer) continue;
       const source = new AudioBufferSourceNode(this.ctx, { buffer });
-      const gain = new GainNode(this.ctx, { gain: 1 });
-      source.connect(gain).connect(this.master);
+      source.connect(gain);
       source.start(at);
+      sources.push(source);
       at += buffer.duration + 0.25;
       total += buffer.duration + 0.25;
-      this.speech = { source, gain };
     }
+    this.speech = { sources, gain };
     return total;
   }
   hush(): void {
     if (!this.speech) return;
-    const { source, gain } = this.speech;
+    const { sources, gain } = this.speech;
     gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03);
-    source.stop(this.ctx.currentTime + 0.15);
+    for (const source of sources) source.stop(this.ctx.currentTime + 0.15);
     this.speech = null;
   }
 

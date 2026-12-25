@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Keeps Hyprland away from the keyboard and touchpad while Knattra is locked (spec §7.3).
 #
+#   knattra-lock check              say what is missing on this system: ready, partial or failed
 #   knattra-lock hold PID [VOLUME [touchpad]]
 #                                   lock, and stay locked until stdin closes, then restore;
 #                                   with "touchpad" that one stays on, for turning the world
-#   knattra-lock restore            put back whatever a killed lock left behind
+#   knattra-lock restore            end a lock that is still held, and put back what it changed
 #   knattra-lock emergency          end the app and restore; bound to the emergency key
 #
 # The app holds the other end of stdin, so however the app dies, stdin closes and the desktop
@@ -17,38 +18,101 @@ state="$dir/lock.state"
 self=$(realpath "$0")
 export LC_ALL=C
 
+have() { command -v "$1" >/dev/null 2>&1; }
 lua() { hyprctl eval "$1" >/dev/null 2>&1; }
-submap() { hyprctl submap 2>/dev/null | tr -d '[:space:]'; }
-pointers() { hyprctl devices -j | jq -r '.mice[].name'; }
+# A name as a Lua string: device names come from the device and can hold anything.
+luaq() {
+  local s=${1//\\/\\\\}
+  s=${s//\'/\\\'}
+  s=${s//$'\n'/\\n}
+  printf "'%s'" "$s"
+}
+mice() { hyprctl devices -j | jq -r '.mice[].name'; }
+# Touchscreens and pen tablets are listed apart from the mice.
+screens() { hyprctl devices -j | jq -r '(.touch[]?, .tablets[]?) | .name // empty'; }
 layout() { hyprctl devices -j | jq -r '[.keyboards[] | select(.main)][0].active_layout_index // 0'; }
 option() { hyprctl getoption "$1" -j | jq -r '.str // .custom // empty'; }
+sink() { wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null | sed -n '1s/^id \([0-9]*\),.*/\1/p'; }
+# When a process began, in clock ticks since boot: with the PID it can be no other process.
+born() {
+  local s f
+  s=$(cat "/proc/$1/stat" 2>/dev/null) || return
+  read -ra f <<<"${s##*) }" # the name before this can have spaces in it
+  [[ ${f[0]} == Z ]] || echo "${f[19]:-}" # Z has ended and only waits to be cleared away
+}
 
-locked() { [[ $(submap) == knattra && $(option input:kb_options) == srvrkeys:none ]]; }
+# Asked every second, so without starting more programs than it must.
+locked() {
+  [[ $(hyprctl submap 2>/dev/null) == knattra* && $(hyprctl getoption input:kb_options 2>/dev/null) == *srvrkeys:none* ]]
+}
+
+check() {
+  local tool
+  for tool in hyprctl jq awk realpath; do
+    have "$tool" || { echo "knattra-lock needs $tool" >&2; echo failed; return 1; }
+  done
+  # Without these it still locks, but cannot set the volume or hold back notifications.
+  for tool in wpctl omarchy-shell; do
+    have "$tool" || { echo "knattra-lock works better with $tool" >&2; echo partial; return 0; }
+  done
+  echo ready
+}
 
 save() {
   mkdir -p "$dir"
-  local volume mute
-  volume=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null)
-  [[ $volume == *MUTED* ]] && mute=1 || mute=0
   {
     printf 'pid=%q\n' "$1"
+    printf 'pid_born=%q\n' "$(born "$1")"
+    printf 'holder=%q\n' "$$"
+    printf 'holder_born=%q\n' "$(born "$$")"
     printf 'options=%q\n' "$(option input:kb_options)"
     printf 'layout=%q\n' "$(layout)"
-    printf 'volume=%q\n' "$(awk '{print $2}' <<<"$volume")"
-    printf 'mute=%q\n' "$mute"
     printf 'dnd=%q\n' "$(omarchy-shell notifications isDnd 2>/dev/null)"
   } >"$state.new" && mv "$state.new" "$state"
+}
+
+# Sets the volume of the output in use, and remembers what it was. Called again now and then, as
+# headphones that are connected during play are another output with a level of their own.
+declare -A heard=()
+loudness() {
+  local id now mute=0
+  [[ -n $volume ]] && have wpctl || return 0
+  id=$(sink)
+  id=${id:-@DEFAULT_AUDIO_SINK@}
+  [[ -z ${heard[$id]:-} ]] || return 0
+  now=$(wpctl get-volume "$id" 2>/dev/null)
+  [[ $now == *MUTED* ]] && mute=1
+  now=$(awk '{print $2}' <<<"$now")
+  [[ -n $now ]] || return 0
+  heard[$id]=1
+  printf 'sound+=(%q %q %q)\n' "$id" "$now" "$mute" >>"$state"
+  wpctl set-volume "$id" "$volume" 2>/dev/null
+  wpctl set-mute "$id" 0 2>/dev/null
+}
+
+# Switches one pointer off, and remembers it by name: one that is unplugged during play must work
+# when it comes back. One the user had switched off already is not switched on afterwards.
+declare -A silenced=()
+silence() {
+  if [[ -z ${silenced[$1]:-} ]]; then
+    silenced[$1]=1
+    [[ $(hyprctl getoption "device[$1]:enabled" -j 2>/dev/null | jq -r 'select(.set == true and (.int == 0 or .bool == false)) | "off"' 2>/dev/null) == off ]] ||
+      printf 'off+=(%q)\n' "$1" >>"$state"
+  fi
+  lua "hl.device({ name = $(luaq "$1"), enabled = false })"
 }
 
 # The submap has one binding, the emergency key, so every other shortcut is off.
 # srvrkeys:none takes Ctrl+Alt+F1..F12 (text consoles) out of the keymap, and leaving out the
 # usual options stops both Ctrl keys from switching layout.
 engage() {
+  local name failed=0
+  # The shortcuts go first, all in one step. The pointers take longer.
   lua "
     knattra_emergency = function(down)
       if knattra_timer then knattra_timer:set_enabled(false); knattra_timer = nil end
       if down then
-        knattra_timer = hl.timer(function() hl.exec_cmd('$self emergency') end, { timeout = 3000, type = 'oneshot' })
+        knattra_timer = hl.timer(function() hl.exec_cmd($(luaq "$(printf '%q emergency' "$self")")) end, { timeout = 3000, type = 'oneshot' })
       end
     end
     if not knattra_defined then
@@ -58,6 +122,7 @@ engage() {
         hl.bind('CTRL + ALT + SHIFT + Escape', function() knattra_emergency(false) end, { release = true })
       end)
     end
+    hl.dispatch(hl.dsp.submap('knattra'))
     if knattra_focus then knattra_focus:remove() end
     knattra_focus = hl.on('window.active', function(w)
       if hl.get_current_submap() == 'knattra' and w and w.class ~= 'knattra' then
@@ -66,73 +131,97 @@ engage() {
     end)
     hl.config({ input = { kb_options = 'srvrkeys:none' } })
   "
-  local name
-  # Remember each by name: one that is unplugged during play must work when it comes back.
   while read -r name; do
     [[ $touchpad && ${name,,} == *touchpad* ]] && continue
-    printf 'off+=(%q)\n' "$name" >>"$state"
-    lua "hl.device({ name = '$name', enabled = false })"
-  done < <(pointers)
+    silence "$name" || failed=1
+  done < <(mice)
+  while read -r name; do
+    silence "$name" || echo "knattra-lock could not switch off $name" >&2
+  done < <(screens)
+  # Once more, in case the new keymap or a device took it away.
   lua "hl.dispatch(hl.dsp.submap('knattra'))"
+  return "$failed"
 }
 
 restore() {
-  local name pid='' options='' layout=0 volume='' mute=0 dnd='' off=()
+  local name i options='' layout=0 dnd='' off=() sound=()
   [[ -f $state ]] || return 0
   # shellcheck disable=SC1090
   source "$state"
   lua "hl.dispatch(hl.dsp.submap('reset'))"
   lua "if knattra_focus then knattra_focus:remove(); knattra_focus = nil end
-       hl.config({ input = { kb_options = '$options' } })"
-  while read -r name; do
-    [[ -n $name ]] && lua "hl.device({ name = '$name', enabled = true })"
-  done < <({ pointers; printf '%s\n' "${off[@]}"; } | sort -u)
+       hl.config({ input = { kb_options = $(luaq "$options") } })"
+  for name in "${off[@]}"; do
+    lua "hl.device({ name = $(luaq "$name"), enabled = true })"
+  done
   hyprctl switchxkblayout all "$layout" >/dev/null 2>&1
-  [[ -n $volume ]] && wpctl set-volume @DEFAULT_AUDIO_SINK@ "$volume" 2>/dev/null
-  wpctl set-mute @DEFAULT_AUDIO_SINK@ "$mute" 2>/dev/null
+  # Three for each output. No "read" here: inside a trap that has interrupted another, bash fails it.
+  for ((i = 0; i < ${#sound[@]}; i += 3)); do
+    wpctl set-volume "${sound[i]}" "${sound[i + 1]}" 2>/dev/null
+    wpctl set-mute "${sound[i]}" "${sound[i + 2]}" 2>/dev/null
+  done
   [[ $dnd == off ]] && omarchy-shell notifications setDnd off >/dev/null 2>&1
   rm -f "$state"
 }
 
-hold() {
-  local pid=$1 volume=${2:-} touchpad=${3:-}
+# A lock that is still held would only lock again, and by then what it saved is gone. So it is
+# asked to end, which makes it restore.
+release() {
+  local holder='' holder_born='' i
+  if [[ -f $state ]]; then
+    # shellcheck disable=SC1090
+    source "$state"
+    if [[ -n $holder_born && $holder != "$$" && $(born "$holder") == "$holder_born" ]]; then
+      kill -TERM "$holder"
+      for ((i = 0; i < 30; i++)); do
+        [[ $(born "$holder") == "$holder_born" ]] || break
+        sleep 0.1
+      done
+      [[ $(born "$holder") == "$holder_born" ]] && kill -9 "$holder"
+    fi
+  fi
   restore
+}
+
+hold() {
+  local pid=$1 volume=${2:-} touchpad=${3:-} status turn=0
+  check >/dev/null || { echo failed; exit 1; }
+  release
   save "$pid"
   trap restore EXIT
   trap 'exit 0' TERM INT HUP
-  engage
+  engage || { echo failed; exit 1; }
   omarchy-shell notifications setDnd on >/dev/null 2>&1
   omarchy-shell notifications dismissAll >/dev/null 2>&1 # they stay in the history
-  if [[ -n $volume ]]; then
-    wpctl set-volume @DEFAULT_AUDIO_SINK@ "$volume" 2>/dev/null
-    wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 2>/dev/null
-  fi
+  loudness
   locked || { echo failed; exit 1; }
   echo locked
   # A config reload brings back the keymap, the shortcuts and the pointers, but can leave the
   # submap's name. Look every second and lock again.
-  local status
   while true; do
     IFS= read -r -t 1 _
     status=$?
     ((status > 128)) || ((status == 0)) || break
+    [[ -f $state ]] || break # somebody else has restored
     # Urgent notifications ignore "do not disturb". They stay in the history.
     [[ $(omarchy-shell notifications count 2>/dev/null) == [1-9]* ]] && omarchy-shell notifications dismissAll >/dev/null 2>&1
+    ((++turn % 3)) || loudness
     locked || { lua 'knattra_defined = nil'; engage; }
   done
 }
 
 emergency() {
-  local pid=''
+  local pid='' pid_born=''
   # shellcheck disable=SC1090
   [[ -f $state ]] && source "$state"
-  [[ -n $pid && $(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null) == *lectron* ]] && kill -9 "$pid"
-  restore
+  [[ -n $pid_born && $(born "$pid") == "$pid_born" ]] && kill -9 "$pid"
+  release
 }
 
 case "${1:-}" in
+  check) check ;;
   hold) hold "${2:?PID missing}" "${3:-}" "${4:-}" ;;
-  restore) restore ;;
+  restore) release ;;
   emergency) emergency ;;
-  *) sed -n '2,12p' "$0"; exit 2 ;;
+  *) sed -n '2,13p' "$0"; exit 2 ;;
 esac
