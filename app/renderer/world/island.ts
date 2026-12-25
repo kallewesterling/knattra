@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Solid } from './steer';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Season } from '../../shared/content';
 import { isFelt } from './felt';
@@ -83,10 +84,14 @@ function felted(grass: string, tuft: string, parts: IslandParts): THREE.Group {
 }
 
 export interface IslandParts { pond?: boolean; hut?: boolean; road?: boolean }
-export const HUT_DOOR = new THREE.Vector3(-7.4, 0, -3.1);
+/** The barn, and the ground in front of its door. */
+export const HUT = { x: -7.4, z: -3.9, turn: 0.4, size: 1.4 };
+export const HUT_DOOR = new THREE.Vector3(HUT.x + Math.sin(HUT.turn) * 2.3, 0, HUT.z + Math.cos(HUT.turn) * 2.3);
 
 export class Island {
   readonly root = new THREE.Group();
+  /** What an animal has to walk round. */
+  readonly solids: Solid[] = [];
   private trees: THREE.Group[] = [];
   private clouds: THREE.Group[] = [];
   private flakes: THREE.Mesh[] = [];
@@ -106,7 +111,7 @@ export class Island {
   constructor(season: Season, parts: IslandParts = {}) {
     const look = LOOK[season], roll = dice(41);
     this.road = parts.road ?? false;
-    if (parts.hut) this.taken.push({ x: -7.9, z: -4.1, r: 2.1 });
+    if (parts.hut) this.taken.push({ x: HUT.x, z: HUT.z, r: 2.4 });
     if (parts.pond) this.taken.push({ x: 6.3, z: -2.6, r: 2 });
     this.flowerColors = look.flowers.length ? look.flowers : ['#bfe3f5', '#ffffff', '#dcecf6'];
     const wide = new THREE.Group();
@@ -154,15 +159,18 @@ export class Island {
         : group(drum('#7b5137', 0.17, 0.26, 1.5, [0, 0.75, 0]), ball(leaf(0), [1.05, 0.95, 1], [0, 2.3, 0]), ball(leaf(1), 0.7, [-0.62, 1.95, 0.2]), ball(leaf(1), 0.72, [0.6, 2.05, 0.1]), ball(leaf(0), 0.62, [0.1, 2.95, 0]));
       return put(made, [x, 0, z], [0, i, 0], size);
     };
-    this.trees = ([[-5.2, -5.6, 1.05], [-2.6, -6.3, 0.9], [0.4, -6.6, 1.1], [3.2, -6.2, 0.92], [6.0, -5.3, 1.08], [8.5, -3.7, 0.9], [-9.6, -2.0, 0.85]] as const)
+    // The barn needs the room of three of them.
+    this.trees = ([parts.hut ? [-4.2, -6.0, 1.05] : [-5.2, -5.6, 1.05], parts.hut ? [-1.9, -6.5, 0.9] : [-2.6, -6.3, 0.9], [0.4, -6.6, 1.1], [3.2, -6.2, 0.92], [6.0, -5.3, 1.08], [8.5, -3.7, 0.9], parts.hut ? [-9.9, -0.9, 0.85] : [-9.6, -2.0, 0.85]] as const)
       .map(([x, z, s], i) => tree(x, z, s, i));
     this.root.add(...this.trees);
+    this.solids.push(...this.trees.map(({ position: { x, z }, scale }) => ({ x, z, r: scale.x })));
 
     if (parts.hut) {
-      const hut = put(group(block('#d9534f', [2.3, 1.7, 1.9], [0, 0.85, 0], 0.1), block('#d9534f', [1.45, 1.45, 1.86], [0, 1.6, 0], 0.05, [0, 0, Math.PI / 4]), block('#3a2a22', [0.75, 1.15, 0.1], [0, 0.6, 0.93], 0.06),
-        block(C.white, [0.5, 0.45, 0.08], [0.78, 1.05, 0.94], 0.04), block(C.white, [0.5, 0.45, 0.08], [-0.78, 1.05, 0.94], 0.04)), [-7.9, 0, -4.1], [0, 0.4, 0]);
+      const hut = put(group(block('#d9534f', [2.3, 1.7, 1.9], [0, 0.85, 0], 0.1), block('#d9534f', [1.45, 1.45, 1.86], [0, 1.6, 0], 0.05, [0, 0, Math.PI / 4]), block('#3a2a22', [1.05, 1.3, 0.1], [0, 0.66, 0.93], 0.06),
+        block(C.white, [0.38, 0.42, 0.08], [0.84, 1.05, 0.94], 0.04), block(C.white, [0.38, 0.42, 0.08], [-0.84, 1.05, 0.94], 0.04)), [HUT.x, 0, HUT.z], [0, HUT.turn, 0]);
       for (const side of [-1, 1]) hut.add(knit(block(season === 'vinter' ? '#ffffff' : '#5d4a45', [1.65, 0.16, 2.35], [side * 0.62, 2.05, 0], 0.07, [0, 0, -side * 0.68]), [1.65, 0.16, 2.35]));
-      hut.scale.setScalar(1.15);
+      hut.scale.setScalar(HUT.size);
+      this.solids.push({ x: HUT.x, z: HUT.z, r: 1.6 });
       this.root.add(hut);
     }
     if (parts.pond) {
@@ -170,6 +178,7 @@ export class Island {
       pond.scale.set(1.75, 1, 0.9);
       pond.position.set(6.3, 0.02, -2.6);
       pond.receiveShadow = true;
+      for (const x of [5.6, 7]) this.solids.push({ x, z: -2.6, r: 0.9 });
       this.root.add(pond);
     }
     if (parts.road) this.root.add(...[1.0, 4.2].map((z) => {
