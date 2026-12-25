@@ -4,7 +4,7 @@ Start with the newest entry in the devlog, then the dossier and the spec. They a
 `~/vaults/Longhi-Westerling/CLAUDETE/knattra/`. Add a devlog entry for each session, and change the
 spec when the design changes.
 
-- Local Git only. Do not create a GitHub repository until Kalle asks.
+- The GitHub repository, `kallewesterling/knattra`, is private. Do not make it public unless Kalle asks.
 - The app is not safe for a child until `knattra-lock` exists and `docs/LEAKS.md` is filled in.
 - Never cancel key events in Electron's main process: Chromium then drops the key-ups, and tapping
   Q and later P can unlock the app. The page cancels them.
