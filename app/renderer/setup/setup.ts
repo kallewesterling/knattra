@@ -67,7 +67,8 @@ export class Setup {
           record)),
       el('footer', {},
         el('div', { className: 'go' }, start, quit),
-        el('p', { className: 'exits' }, 'Avsluta leken: skriv ', el('b', {}, 'vuxen'), ', sedan ', el('b', {}, 'Esc'), '. Till menyn: håll ', el('b', {}, 'Q'), ' och ', el('b', {}, 'P'), ' i två sekunder.')),
+        el('p', { className: 'exits keys' }, 'Avsluta leken: skriv ', el('b', {}, 'vuxen'), ', sedan ', el('b', {}, 'Esc'), '. Till menyn: håll ', el('b', {}, 'Q'), ' och ', el('b', {}, 'P'), ' i två sekunder.'),
+        el('p', { className: 'exits touch' }, 'Till menyn: håll fingret på texten uppe till höger i två sekunder.')),
     );
     this.fit();
   }
@@ -80,7 +81,9 @@ export class Setup {
 
   lock(status: LockStatus): void {
     this.notice.hidden = status === 'ready';
-    this.notice.textContent = status === 'missing'
+    this.notice.textContent = this.bridge.web
+      ? 'Det här är en smakbit för webben. Hela Knattra är en app för datorn: den är gjord för tangentbordet, och bara den kan hålla resten av datorn låst. Lämna inte barnet ensamt här.'
+      : status === 'missing'
       ? 'Datorns egna kortkommandon kan inte stängas av här. Lämna inte barnet ensamt med datorn.'
       : 'Låset slutade fungera, så leken stoppades. Starta om Knattra innan ni leker vidare.';
   }
@@ -107,6 +110,6 @@ export class Setup {
   private toggle(key: Switch, name: string, about?: string): HTMLElement {
     const input = el('input', { type: 'checkbox', name: key, checked: this.settings[key] });
     input.addEventListener('change', () => this.set(key, input.checked));
-    return el('label', { className: 'switch' }, el('span', {}, name, ...(about ? [el('small', {}, about)] : [])), input);
+    return el('label', { className: `switch ${key}` }, el('span', {}, name, ...(about ? [el('small', {}, about)] : [])), input);
   }
 }

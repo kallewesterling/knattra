@@ -1,6 +1,6 @@
 // Checks the browser preview. Usage: node tests/browser.mjs URL CHROMIUM
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright-core';
+import { chromium, devices } from 'playwright-core';
 
 const [url, executablePath] = process.argv.slice(2);
 const browser = await chromium.launch({ executablePath });
@@ -51,6 +51,43 @@ await inState('setup');
 await page.click('#setup .start');
 await page.keyboard.type('vuxenvuxen', { delay: 20 });
 await inState('setup');
+
+// A phone: no keyboard, and on an iPhone neither fullscreen nor pointer lock.
+const { defaultBrowserType: _, ...iphone } = devices['iPhone 13'];
+const phone = await (await browser.newContext(iphone)).newPage();
+phone.setDefaultTimeout(8000);
+phone.on('pageerror', (error) => errors.push(`phone: ${error.message}`));
+await phone.addInitScript(() => {
+  delete Element.prototype.requestFullscreen;
+  delete Element.prototype.requestPointerLock;
+  delete Document.prototype.exitPointerLock;
+  const start = AudioScheduledSourceNode.prototype.start;
+  window.sounds = 0;
+  AudioBufferSourceNode.prototype.start = function (...args) { window.sounds++; return start.apply(this, args); };
+});
+const phoneIn = (state) => phone.waitForSelector(`body[data-state=${state}]`);
+await phone.goto(url);
+assert.ok(await phone.evaluate(() => innerWidth < 500), 'the page is laid out for a wide screen');
+assert.match(await phone.innerText('.notice'), /app för datorn/);
+await phone.tap('#setup .start');
+await phoneIn('play');
+await phone.waitForTimeout(1500);
+const before = await phone.evaluate(() => window.sounds);
+await phone.touchscreen.tap(200, 400);
+await phone.waitForTimeout(300);
+assert.ok(await phone.evaluate(() => window.sounds) > before, 'a tap does nothing');
+const { x, y, width, height } = await phone.locator('#tip').boundingBox();
+const finger = await phone.context().newCDPSession(phone);
+const hold = async (ms) => {
+  await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + width / 2, y: y + height / 2 }] });
+  await phone.waitForTimeout(ms);
+  await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+};
+await hold(800);
+await phone.waitForTimeout(1500);
+await phoneIn('play');
+await hold(2300);
+await phoneIn('setup');
 assert.deepEqual(errors, []);
 await browser.close();
 console.log('ok browser');

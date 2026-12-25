@@ -98,3 +98,17 @@ body:not([data-state='setup']) :is(#setup, .recorder) { display: none; }
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 .holding #ring { opacity: 1; --filled: 100%; transition: --filled 2s linear; }
+
+/* A phone or tablet: other ways out, no touchpad, and no zooming or scrolling while playing. */
+.touch { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .keys, .switch.trackpad { display: none; }
+  .touch { display: block; }
+  body:not([data-state='setup']) { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; }
+}
+@media (max-width: 30rem) {
+  #setup { inset: 0.5rem; width: auto; }
+  .choices { padding-inline: 1rem; }
+  .cards div { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-height: 30rem) { #setup { inset-block: 0.5rem; } #setup footer { padding-block: 0.5rem; } #setup footer .exits { display: none; } }

@@ -4,7 +4,7 @@ import { WINDDOWN_MS } from '../shared/settings';
 import { GOODNIGHT_SUNSET_MS, isLocked } from '../shared/state';
 import { browserBridge } from './browser';
 import { AudioEngine, semitone } from './core/audio';
-import { KeyboardModel, type KeyEvent } from './core/keyboard';
+import { keyAt, KeyboardModel, type KeyEvent } from './core/keyboard';
 import { Turn } from './core/turn';
 import { Friends } from './scenes/friends';
 import { Ord } from './scenes/ord';
@@ -157,7 +157,7 @@ const turns = (): boolean => settings.trackpad && (state === 'play' || state ===
 /** Holds the pointer inside the page, so that it can go on for ever and never reaches anything else.
     Escape lets go of it, so ask again now and then. */
 function grab(): void {
-  if (!settings.trackpad || state === 'setup' || document.pointerLockElement || performance.now() - grabbed < 1500) return;
+  if (!settings.trackpad || !document.documentElement.requestPointerLock || state === 'setup' || document.pointerLockElement || performance.now() - grabbed < 1500) return;
   grabbed = performance.now();
   void Promise.resolve(document.documentElement.requestPointerLock()).catch(() => {});
 }
@@ -185,6 +185,12 @@ for (const type of ['keydown', 'keyup'] as const) {
     { capture: true },
   );
 }
+/** On a touch screen each finger is a key press. */
+addEventListener('pointerdown', (touch) => {
+  if (state === 'setup' || touch.pointerType !== 'touch') return;
+  const event = keyboard.press(keyAt(touch.clientX / innerWidth, touch.clientY / innerHeight), performance.now(), settings.lively);
+  if (event) respond(event);
+});
 for (const type of ['contextmenu', 'wheel', 'dragstart'] as const) {
   addEventListener(type, (event) => (state === 'setup' && type === 'wheel') || event.preventDefault(), { passive: false });
 }
@@ -215,7 +221,7 @@ bridge.onState((newState) => {
   document.body.dataset.state = state;
   aside();
   grabbed = 0;
-  if (state === 'setup') document.exitPointerLock();
+  if (state === 'setup') document.exitPointerLock?.(); // an iPhone has none
   else grab();
   if (state !== 'play' && state !== 'winddown') turn.home();
   audio.loudness(state === 'winddown' || state === 'goodnight' ? 0.6 : 1);

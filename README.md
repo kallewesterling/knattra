@@ -51,6 +51,9 @@ The same scenes, voices and ways out, on any system with a browser. It is not a 
 fullscreen, Chrome and Edge give the page most shortcuts, and holding Escape gets out. In Firefox and
 Safari nothing is held back and Escape leaves fullscreen. You cannot record your own voice there.
 
+On a phone or tablet each tap is a key press, and a finger held for two seconds on the hint in the top
+right corner opens the start panel. The start panel says that the whole toy is the desktop app.
+
 ## On the web
 
 The browser version is published at <https://westerling.nu/knattra/>, open to anyone, while this

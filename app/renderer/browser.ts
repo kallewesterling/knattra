@@ -67,6 +67,26 @@ export function browserBridge(): Bridge {
     exits.up(key.code, performance.now());
     syncHold();
   });
+  // Without a keyboard: a finger held on the hint in the corner.
+  let finger: number | undefined;
+  const letGo = (): void => {
+    if (finger === undefined) return;
+    clearTimeout(finger);
+    finger = undefined;
+    onHold(false);
+  };
+  addEventListener('pointerdown', (touch) => {
+    const { left, bottom } = document.querySelector('#tip')!.getBoundingClientRect();
+    if (touch.pointerType !== 'touch' || !isLocked(state) || touch.clientX < left - 16 || touch.clientY > bottom + 16) return;
+    letGo();
+    onHold(true);
+    finger = setTimeout(() => {
+      letGo();
+      enter('setup');
+    }, HOLD_MS);
+  });
+  addEventListener('pointerup', letGo);
+  addEventListener('pointercancel', letGo);
   addEventListener('blur', () => {
     exits.clear();
     syncHold();
