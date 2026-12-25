@@ -66,6 +66,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .broken { margin: auto; padding: 2rem; font-size: 1.2rem; }
 .news { padding: 0.6rem 1rem; border-radius: 0.9rem; background: #e3f1dc; }
 .notice { padding: 0.6rem 1rem; border-radius: 0.9rem; background: #fbdcd5; }
+.notice a { color: inherit; font-weight: 700; }
 
 .recorder { width: min(38rem, 92vw); border: 0; border-radius: 1.75rem; padding: 1.75rem 2rem; background: var(--paper); color: inherit; text-align: center; }
 .recorder::backdrop { background: rgb(43 58 66 / 0.45); }

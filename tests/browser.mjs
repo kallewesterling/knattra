@@ -128,6 +128,7 @@ const phoneIn = (state) => phone.waitForSelector(`body[data-state=${state}]`);
 await phone.goto(url);
 assert.ok(await phone.evaluate(() => innerWidth < 500), 'the page is laid out for a wide screen');
 assert.match(await phone.innerText('.notice'), /app för datorn/);
+assert.match(await phone.getAttribute('.notice a', 'href'), /\/knattra\/releases\/latest$/, 'no way to the download');
 await phone.tap('#setup .start');
 await phoneIn('play');
 await phone.waitForTimeout(1500);

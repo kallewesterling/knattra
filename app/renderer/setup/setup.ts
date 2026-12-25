@@ -91,6 +91,11 @@ export class Setup {
   lock(status: LockStatus): void {
     this.notice.hidden = status === 'ready';
     this.notice.textContent = NOTICES[status];
+    if (status === 'web') {
+      // To the page and not the file: it says how to install it and what it needs.
+      const get = el('a', { href: 'https://github.com/kallewesterling/knattra/releases/latest', target: '_blank', rel: 'noopener', textContent: 'Hämta appen för Linux' });
+      this.notice.append(' ', get, '. Låset fungerar bara med skrivbordet Hyprland.');
+    }
   }
   /** A newer version. The app starts again by itself when it has been fetched. */
   update(status: UpdateStatus): void {

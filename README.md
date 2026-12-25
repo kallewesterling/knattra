@@ -9,8 +9,8 @@ the start panel says so. No child has tried it yet.
 
 ## Download
 
-For Linux on an ordinary PC (x64): `Knattra.AppImage` from the [newest release](https://github.com/kallewesterling/knattra/releases/latest),
-once there is one. Make it executable and open it:
+For Linux on an ordinary PC (x64): `Knattra.AppImage` from the [newest release](https://github.com/kallewesterling/knattra/releases/latest).
+Make it executable and open it:
 
 ```
 chmod +x Knattra.AppImage
