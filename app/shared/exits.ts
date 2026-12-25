@@ -4,6 +4,8 @@ export const HOLD_KEYS = ['KeyQ', 'KeyP'];
 export const HOLD_MS = 2000;
 export const EXIT_WORD = ['KeyV', 'KeyU', 'KeyX', 'KeyE', 'KeyN'];
 export const LETTER_GAP_MS = 2000;
+/** Escape opens the menu only after this long without other keys, so that a mashing child does not. */
+export const ESCAPE_ALONE_MS = 1000;
 
 export class ExitWatcher {
   /** When Q and P became the only keys down, or null if they are not. */
@@ -11,6 +13,7 @@ export class ExitWatcher {
   private held = new Set<string>();
   private matched = 0;
   private lastLetterAt = 0;
+  private lastOtherAt = -Infinity;
 
   /**
    * Returns true when this press completes the exit word. Leave auto-repeats out.
@@ -23,6 +26,13 @@ export class ExitWatcher {
       this.updateHold(now);
     }
     return this.matchWord(code, now);
+  }
+
+  /** Call before `down`. True for an Escape with no other key pressed just before it. */
+  escape(code: string, now: number): boolean {
+    if (code === 'Escape') return now - this.lastOtherAt >= ESCAPE_ALONE_MS;
+    this.lastOtherAt = now;
+    return false;
   }
 
   up(code: string, now: number): void {

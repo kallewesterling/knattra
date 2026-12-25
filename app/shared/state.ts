@@ -1,6 +1,6 @@
 import type { AppState } from './messages';
 
-export type StateEvent = 'start' | 'toggle' | 'sunset' | 'asleep' | 'exit';
+export type StateEvent = 'start' | 'toggle' | 'sunset' | 'asleep' | 'exit' | 'escape';
 
 /** How long the goodnight lasts, and how much of it is the sunset. */
 export const GOODNIGHT_MS = 7000;
@@ -16,9 +16,11 @@ export function next(state: AppState, event: StateEvent): AppState {
     case 'sunset':
       return state === 'play' ? 'winddown' : state;
     case 'asleep':
-      return state === 'winddown' ? 'night' : state;
+      return state === 'winddown' ? 'night' : state === 'goodnight' ? 'dark' : state;
     case 'exit':
       return state === 'play' || state === 'winddown' ? 'goodnight' : state;
+    case 'escape':
+      return state === 'goodnight' || state === 'dark' ? 'setup' : state;
   }
 }
 

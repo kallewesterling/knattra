@@ -19,7 +19,15 @@ it('says goodnight on the exit word, once', () => {
   expect(next('winddown', 'exit')).toBe('goodnight');
   // No change means quit at once.
   for (const state of ['goodnight', 'night', 'setup'] as const) expect(next(state, 'exit')).toBe(state);
+  expect(next('goodnight', 'asleep')).toBe('dark');
+  expect(next('dark', 'exit')).toBe('dark');
   expect(next('goodnight', 'toggle')).toBe('setup');
+  expect(isLocked('dark')).toBe(true);
+});
+
+it('opens the menu with Escape only after the goodnight', () => {
+  for (const state of ['goodnight', 'dark'] as const) expect(next(state, 'escape')).toBe('setup');
+  for (const state of ['setup', 'play', 'winddown', 'night'] as const) expect(next(state, 'escape')).toBe(state);
   expect(isLocked('goodnight')).toBe(true);
 });
 

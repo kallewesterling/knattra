@@ -45,7 +45,7 @@ export class Setup {
         el('label', { className: 'slider' }, el('span', {}, 'Ljudstyrka när det är låst'), volume, volumeText),
         el('div', { className: 'switches' }, this.toggle('voice', 'Rösten säger orden'), this.toggle('letterSounds', 'Bokstavsljud i Ord (från tre år)'), this.toggle('lively', 'Häng med när många tangenter trycks'), this.toggle('calm', 'Enklare bild för långsam dator'))),
       start,
-      el('p', { className: 'exits' }, 'Lås och lås upp: håll ', el('b', {}, 'Q'), ' och ', el('b', {}, 'P'), ' i två sekunder. Avsluta: skriv ', el('b', {}, 'vuxen'), '.'),
+      el('p', { className: 'exits' }, 'Lås och lås upp: håll ', el('b', {}, 'Q'), ' och ', el('b', {}, 'P'), ' i två sekunder. Avsluta: skriv ', el('b', {}, 'vuxen'), ', sedan ', el('b', {}, 'Esc'), '.'),
       el('div', { className: 'links' }, record, quit),
     );
   }

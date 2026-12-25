@@ -54,8 +54,7 @@ function runClock(): void {
   } else if (state === 'winddown') {
     clock = setTimeout(() => advance('asleep'), WINDDOWN_MS / timeScale);
   } else if (state === 'goodnight') {
-    // Runs here and not in the page, so the app quits even if the page hangs.
-    clock = setTimeout(() => app.quit(), GOODNIGHT_MS);
+    clock = setTimeout(() => advance('asleep'), GOODNIGHT_MS);
   }
 }
 
@@ -133,8 +132,9 @@ function createWindow(): void {
     if (input.type === 'keyUp') {
       exits.up(input.code, now);
     } else if (!input.isAutoRepeat) {
+      if (exits.escape(input.code, now)) advance('escape');
       if (exits.down(input.code, now)) {
-        // First a quick goodnight. Typed again during it, or when it is night already, quit at once.
+        // First a quick goodnight. Typed again, or when it is night already, quit at once.
         const before = state;
         advance('exit');
         if (state === before) return app.quit();

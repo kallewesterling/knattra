@@ -25,7 +25,7 @@ export function browserBridge(): Bridge {
     const { minutes } = stored();
     if (state === 'play' && minutes) clock = setTimeout(() => advance('sunset'), (minutes * 60_000) / timeScale);
     if (state === 'winddown') clock = setTimeout(() => advance('asleep'), WINDDOWN_MS / timeScale);
-    if (state === 'goodnight') clock = setTimeout(() => enter('setup'), GOODNIGHT_MS);
+    if (state === 'goodnight') clock = setTimeout(() => advance('asleep'), GOODNIGHT_MS);
     // Fullscreen can be refused, for instance on a phone. The preview works without it.
     if (isLocked(state)) document.documentElement.requestFullscreen?.().catch(() => {});
     else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -49,6 +49,7 @@ export function browserBridge(): Bridge {
   addEventListener('keydown', (key) => {
     if (key.repeat) return;
     // A page cannot close its own tab, so the exit word goes back to Setup.
+    if (exits.escape(key.code, performance.now()) && next(state, 'escape') !== state) enter('setup');
     if (exits.down(key.code, performance.now())) enter(next(state, 'exit') === state ? 'setup' : 'goodnight');
     syncHold();
   });

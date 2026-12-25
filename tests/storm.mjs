@@ -26,14 +26,14 @@ const send = (app, type, ...keys) =>
     const page = BrowserWindow.getAllWindows()[0].webContents;
     for (const keyCode of keys) page.sendInputEvent({ type, keyCode });
   }, [type, keys]);
-const typeWord = async (app) => {
-  for (const key of 'VUXEN') {
+// Once says goodnight, twice quits.
+const typeWord = async (app, word = 'VUXENVUXEN') => {
+  for (const key of word) {
     await send(app, 'keyDown', key).catch(() => {}); // the last letter ends the app
     await send(app, 'keyUp', key).catch(() => {});
   }
 };
-// The exit word is followed by a goodnight of seven seconds.
-const closes = (app, ms = 9000) =>
+const closes = (app, ms = 5000) =>
   Promise.race([
     app.waitForEvent('close').then(() => true),
     new Promise((done) => setTimeout(() => done(false), ms)),
@@ -77,6 +77,18 @@ async function hold() {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
   await page.waitForTimeout(300);
   await inState(page, 'play'); // closing is refused while locked
+  await typeWord(app, 'VUXEN');
+  await inState(page, 'goodnight');
+  await page.waitForSelector('body[data-state=dark]', { timeout: 9000 });
+  await send(app, 'keyDown', 'A', 'Escape'); // a mashing child does not get the menu
+  await send(app, 'keyUp', 'A', 'Escape');
+  await page.waitForTimeout(1200);
+  await inState(page, 'dark');
+  await send(app, 'keyDown', 'Escape');
+  await send(app, 'keyUp', 'Escape');
+  await inState(page, 'setup');
+  await page.click('#setup .start');
+  await inState(page, 'play');
   const closed = closes(app);
   await typeWord(app);
   assert.ok(await closed, 'the exit word did not quit');

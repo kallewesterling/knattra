@@ -21,6 +21,8 @@ declare global {
 }
 
 const SUNRISE_S = 6;
+/** The fade to black takes 5 seconds in style.css; after this nothing is drawn. */
+const DARK_MS = 5500;
 /** The last line of Blinka lilla stjärna, as half steps. */
 const LULLABY = [5, 5, 4, 4, 2, 2, 0];
 const LULLABY_MS = 620;
@@ -62,7 +64,7 @@ function openScene(fresh = false): void {
 
 /** 0 before the wind-down, 1 when it is over. */
 function sleepiness(now: number): number {
-  if (state === 'night') return 1;
+  if (state === 'night' || state === 'dark') return 1;
   if (state === 'goodnight') return before.sleepy + (1 - before.sleepy) * clamp01((now - stateSince) / GOODNIGHT_SUNSET_MS);
   return state === 'winddown' ? clamp01(((now - stateSince) * bridge.timeScale) / WINDDOWN_MS) : 0;
 }
@@ -70,6 +72,7 @@ function sleepiness(now: number): number {
 function timeOfDay(now: number): number {
   const age = (now - stateSince) / 1000;
   if (state === 'setup') return scene.daylight;
+  if (state === 'dark') return 4;
   if (state === 'goodnight') return before.time + (4 - before.time) * smooth(clamp01((now - stateSince) / GOODNIGHT_SUNSET_MS));
   if (state !== 'play') return Math.max(scene.daylight, 2) + (4 - Math.max(scene.daylight, 2)) * smooth(sleepiness(now));
   const rising = Math.max(0, scene.daylight - 1 + smooth(clamp01(age / SUNRISE_S)));
@@ -79,6 +82,7 @@ function timeOfDay(now: number): number {
 }
 
 function respond(event: KeyEvent): void {
+  if (state === 'dark') return;
   if (state === 'night' || state === 'goodnight') return stage.twinkle(event.x);
   const sleepy = sleepiness(performance.now());
   event.energy *= 1 - sleepy;
@@ -91,6 +95,7 @@ function draw(now: number): void {
   requestAnimationFrame(draw);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  if (state === 'dark' && now - stateSince > DARK_MS) return; // nothing to see, so rest
   const sleepy = sleepiness(now);
   scene.update(dt, sleepy);
   stage.light(timeOfDay(now));

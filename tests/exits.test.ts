@@ -64,3 +64,11 @@ describe('two-key hold', () => {
     expect(watcher.holdSince).toBe(10);
   });
 });
+
+it('takes Escape only when no other key was pressed just before', () => {
+  const watcher = new ExitWatcher();
+  expect(watcher.escape('Escape', 0)).toBe(true);
+  expect(watcher.escape('KeyA', 5000)).toBe(false);
+  expect(watcher.escape('Escape', 5400)).toBe(false);
+  expect(watcher.escape('Escape', 6000)).toBe(true);
+});

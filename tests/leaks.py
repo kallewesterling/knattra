@@ -105,8 +105,8 @@ class App:
         assert until(lambda: submap() == 'knattra'), 'did not lock'
         time.sleep(0.8)
     def toggle(self): keyboard.press(CODES['Q'], CODES['P'], held=2.2)
-    def word(self):
-        for key in 'VUXEN': keyboard.press(CODES[key], held=0.04); time.sleep(0.04)
+    def word(self, times=2):
+        for key in 'VUXEN' * times: keyboard.press(CODES[key], held=0.04); time.sleep(0.04)
     def gone(self, seconds=10):
         try: self.process.wait(seconds); return True
         except subprocess.TimeoutExpired: return False
@@ -184,8 +184,14 @@ def endings(only=''):
         time.sleep(2)
         assert app.process.poll() is None, 'the emergency key works after half the time'
         keyboard.press(*keys, held=3.4)
+    def dark(app):
+        app.word(1)
+        time.sleep(13)
+        assert submap() == 'knattra', 'the dark screen is not locked'
+        keyboard.press(CODES['ESCAPE'])
     ways = {
-        'exit word': (App.word, True), 'two-key hold': (App.toggle, False),
+        'exit word once, then Escape in the dark': (dark, False),
+        'exit word twice': (App.word, True), 'two-key hold': (App.toggle, False),
         'app crash (SIGSEGV)': (lambda a: a.process.send_signal(signal.SIGSEGV), True),
         'kill -9 on the app': (lambda a: a.process.kill(), True),
         'kill -9 on the lock script': (lambda a: os.kill(script(), signal.SIGKILL), False),
@@ -220,7 +226,7 @@ keyboard = Device('knattra test keyboard', [*range(1, 249), 530, 531, 532])
 mouse = Device('knattra test mouse', [272], [0, 1])
 try:
     time.sleep(1)
-    for name in sys.argv[1:] or ['shortcuts', 'endings']: {'shortcuts': shortcuts, 'endings': endings, 'reload': lambda: endings('reload')}[name]()
+    for name in sys.argv[1:] or ['shortcuts', 'endings']: {'shortcuts': shortcuts, 'endings': endings, 'reload': lambda: endings('reload'), 'dark': lambda: endings('dark')}[name]()
 finally:
     keyboard.close()
     mouse.close()
