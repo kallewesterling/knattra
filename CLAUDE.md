@@ -5,8 +5,9 @@ Start with the newest entry in the devlog, then the dossier and the spec. They a
 spec when the design changes.
 
 - The GitHub repository, `kallewesterling/knattra`, is private. Do not make it public unless Kalle asks.
+  The browser version is public at westerling.nu/knattra. Run `pages.yml` only when Kalle asks for it.
 - The app is safe for a child only on a system whose table in `docs/LEAKS.md` is filled in.
-- The web version (`npm run web`, `dist/web/`) must keep working from any folder on a site: no address that starts with `/`.
+- The page must keep working from a subfolder of a site: no address that starts with `/`.
 - After any change to `lock/` or `app/main/lock.ts`, run `npm test` on Linux and `npm run leaks` on the laptop. It takes over
   the screen, so say so first.
 - ElevenLabs costs credits: `tools/make-audio.mts` skips files that exist, and has `--dry-run`.

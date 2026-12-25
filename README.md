@@ -53,33 +53,22 @@ page for recording your own voice over the built-in one. Settings and recordings
 npm run preview -- --host ADDRESS --port 8810
 ```
 
-The same scenes, sounds and two ways out, on any system with a browser. Nothing is locked: the
-computer's own shortcuts work, Escape leaves fullscreen, and `vuxen` goes back to the start panel. On a
-touchscreen a tap is a key, and a finger held for two seconds on the tip in the corner goes back.
+The same scenes, voices and ways out, on any system with a browser. It is not a safe lock. In
+fullscreen, Chrome and Edge give the page most shortcuts, and holding Escape gets out. In Firefox and
+Safari nothing is held back and Escape leaves fullscreen. You cannot record your own voice there. On a
+touchscreen a tap is a key, and a finger held for two seconds on the tip in the corner opens the menu.
 
-## Publish on a web site
+## On the web
+
+The browser version is published at <https://westerling.nu/knattra/>, open to anyone, while this
+repository stays private. A push does not change the site. To publish what is on `main`:
 
 ```
-npm run web        # makes dist/web, about 3.5 MB
+gh workflow run pages.yml
 ```
 
-Copy what is in `dist/web/` to a folder on the site, for instance `/knattra/`. Every address in it is
-relative, so it works under any path and nothing needs to be built again if it moves. It is plain files:
-no server code, no cookies, no other sites. The adult's choices stay in the browser.
-
-- **The address must end with a slash** (`/knattra/`). Most hosts send visitors from `/knattra` to there; if
-  yours does not, add that redirect, or the page finds none of its files.
-- **Use HTTPS.** Browsers warn about pages without it.
-- **If the site sends its own Content-Security-Policy,** it must allow `script-src`, `style-src`, `font-src` and
-  `connect-src` from `'self'`, and `img-src` from `'self' data: blob:`. To keep others from framing the page, send
-  `Content-Security-Policy: frame-ancestors 'self'`; a page cannot ask for that itself.
-- **Caching:** files in `assets/` have a new name each time they change and can be kept for a year. `index.html` and
-  `audio/` keep their names, so let browsers ask again.
-- **Browsers:** needs WebGL 2. Safari before 18.4 may not play the sound files; the notes still work.
-- **Before the first time:** the voice and animal sounds are made with ElevenLabs. Check that the plan they were made
-  on allows publishing. `licenses.md` and `licenses-font.txt` belong to the page and must stay with it.
-
-Recording a voice, the volume and the desktop lock are only in the app.
+It can lie in any folder on any site: `npx vite build` puts it in `dist/renderer/`, and every address in
+it is relative. The address of the page must end with a slash. Send the licences along, as `pages.yml` does.
 
 ## Test
 

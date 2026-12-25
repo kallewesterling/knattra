@@ -1,4 +1,4 @@
-import { LETTER_SOUNDS } from '../shared/content';
+/// <reference types="vite/client" />
 import type { AppState, Bridge } from '../shared/messages';
 import { ExitWatcher, HOLD_MS } from '../shared/exits';
 import { clean, WINDDOWN_MS, type Settings } from '../shared/settings';
@@ -6,10 +6,14 @@ import { GOODNIGHT_MS, isLocked, next, type StateEvent } from '../shared/state';
 
 /** A name of its own: other pages on the same site share this storage. */
 const KEY = 'knattra.settings';
+const CLIPS = import.meta.glob<string>('../assets/audio/*.ogg', { query: '?url&no-inline', import: 'default', eager: true });
+
+/** Chromium only, and only in fullscreen: most shortcuts then come to the page. Holding Escape always gets out. */
+type KeyboardLock = { keyboard?: { lock?(): Promise<void> } };
 
 /**
  * Stands in for Electron when the page is opened in an ordinary browser, as a preview or published.
- * It is not a lock: the browser's and the desktop's own shortcuts still work.
+ * It is not a safe lock: some of the browser's and the desktop's own shortcuts still work.
  */
 export function browserBridge(): Bridge {
   const exits = new ExitWatcher();
@@ -43,8 +47,11 @@ export function browserBridge(): Bridge {
     if (state === 'winddown') clock = setTimeout(() => advance('asleep'), WINDDOWN_MS / timeScale);
     if (state === 'goodnight') clock = setTimeout(() => advance('asleep'), GOODNIGHT_MS);
     // Fullscreen can be refused, for instance on a phone. The page works without it.
-    if (state === 'play') document.documentElement.requestFullscreen?.().catch(() => {});
-    else if (!isLocked(state) && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (state === 'play') {
+      document.documentElement.requestFullscreen?.()
+        .then(() => (navigator as KeyboardLock).keyboard?.lock?.())
+        .catch(() => {});
+    } else if (!isLocked(state) && document.fullscreenElement) document.exitFullscreen().catch(() => {});
   };
   const advance = (event: StateEvent): void => enter(next(state, event));
   const syncHold = (): void => {
@@ -107,13 +114,13 @@ export function browserBridge(): Bridge {
         localStorage.setItem(KEY, JSON.stringify(settings));
       } catch {}
     },
-    // Beside the page, wherever on a site it lies. Missing in `npm run models`, where notes do instead.
     clip: async (id) => {
-      if (LETTER_SOUNDS.some((one) => one.id === id)) return null; // only a parent's own recording has them
+      const url = CLIPS[`../assets/audio/${id}.ogg`];
+      if (!url) return null;
       // A phone on a train loses one now and then, and a sound that is lost stays silent.
       for (let wait = 300; wait < 3000; wait *= 3) {
         try {
-          const answer = await fetch(new URL(`audio/${encodeURIComponent(id)}.ogg`, document.baseURI));
+          const answer = await fetch(url);
           if (answer.ok) return await answer.arrayBuffer();
           if (answer.status < 500) return null;
         } catch {}

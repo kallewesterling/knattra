@@ -11,6 +11,13 @@ page.on('pageerror', (error) => errors.push(error.message));
 page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
 const inState = (state) => page.waitForSelector(`body[data-state=${state}]`);
 
+const clips = [];
+page.on('response', (response) => response.url().includes('.ogg') && clips.push(response.status()));
+await page.addInitScript(() => {
+  const { keyboard } = navigator;
+  const lock = keyboard?.lock?.bind(keyboard);
+  if (lock) keyboard.lock = () => lock().then(() => { document.documentElement.dataset.keys = 'locked'; });
+});
 // Every sound, with its length in seconds; effects loop.
 await page.addInitScript(() => {
   window.sounds = [];
@@ -22,11 +29,15 @@ await page.addInitScript(() => {
 });
 await page.goto(url);
 await page.waitForSelector('[data-ready]');
-assert.equal(await page.isVisible('text=Avsluta >> nth=0'), false, 'a page cannot quit');
+for (const name of ['Spela in egna röster', 'Avsluta']) {
+  assert.equal(await page.locator('#setup button', { hasText: name }).getAttribute('hidden'), '', `${name} does nothing in a browser`);
+}
 await page.click('#setup .start');
 await inState('play');
 assert.equal(await page.isVisible('#tip'), true, 'the exit tip is missing');
+await page.waitForSelector('html[data-keys=locked]', { state: 'attached' });
 await page.waitForTimeout(1500); // the sounds load
+assert.ok(clips.length > 0 && clips.every((status) => status === 200), `the voice clips are missing: ${clips}`);
 await page.keyboard.press('g');
 await page.waitForFunction(() => window.sounds.filter(Number).length >= 2, null, { timeout: 6000 }); // the animal and then its word
 await page.keyboard.press('q');

@@ -20,7 +20,7 @@ const NOTICES: Record<LockStatus, string> = {
   partial: 'Låset fungerar, men volymen eller aviseringarna kan inte styras på den här datorn.',
   missing: 'Datorns egna kortkommandon kan inte stängas av här. Lämna inte barnet ensamt med datorn.',
   failed: 'Låset fungerar inte, så leken stoppas. Starta om Knattra innan ni leker vidare.',
-  web: 'På en webbsida är ingenting låst: datorns egna kortkommandon fungerar som vanligt. Sitt bredvid barnet.',
+  web: 'En webbsida kan inte låsa datorn: en del kortkommandon fungerar fortfarande. Sitt bredvid barnet.',
 };
 type Choice = 'scene' | 'season' | 'look' | 'weather' | 'minutes';
 type Switch = 'voice' | 'letterSounds' | 'calm' | 'lively' | 'trackpad';
