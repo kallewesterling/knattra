@@ -7,6 +7,8 @@ spec when the design changes.
 - The GitHub repository, `kallewesterling/knattra`, is public, with its issues, comments and build logs: keep
   personal details and keys out of all of them. The browser version is at westerling.nu/knattra. Run `pages.yml`
   only when Kalle asks for it.
+- Releases: see the README. Push a `v*` tag or publish a release only when Kalle asks for it. The file names in `electron-builder.yml`
+  stay as they are: installed apps look for them. The app may use the network for one thing, `app/main/update.ts`, and never while it is locked.
 - Limits on the repository: `main` takes pull requests (admins may push) and its history cannot be rewritten; only
   admins make `v*` tags; a published release cannot be changed; workflows may use only GitHub's own actions,
   pinned to a full commit.

@@ -1,0 +1,24 @@
+# The desktop app that people download. `.github/workflows/release.yml` makes it; `npm run package` does here.
+appId: nu.westerling.knattra
+productName: Knattra
+# No version in the name, so that the link to the newest one never changes.
+artifactName: Knattra.${ext}
+directories: { output: release, buildResources: build }
+files: [dist/**, '!dist/renderer/assets/*.ogg', app/assets/audio/**, lock/**, package.json]
+# The lock is a script that the system runs, so it must be a file of its own.
+asarUnpack: [lock/**]
+extraResources:
+  - { from: node_modules/three/LICENSE, to: licenses/three.txt }
+  - { from: node_modules/@fontsource/andika/LICENSE, to: licenses/andika.txt }
+# Linux only: there is no lock for macOS and Windows yet (docs/LEAKS.md).
+linux: { target: [{ target: AppImage, arch: [x64] }], category: Education, icon: build/icon.png }
+# The older runtime needs libfuse2, which Arch and new Ubuntu do not come with.
+toolsets: { appimage: 1.0.3 }
+# Nobody can make the app run other code than its own.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+# Where the app looks for a newer version. The files are put there by the workflow.
+publish: { provider: github, owner: kallewesterling, repo: knattra }

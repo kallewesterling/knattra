@@ -126,6 +126,8 @@ export function browserBridge(): Bridge {
     onState: (listener) => (onState = listener),
     onHold: (listener) => (onHold = listener),
     onLock: (listener) => listener('web'),
+    onUpdate: () => {},
+    update: () => {},
     ready: () => onState(state, 0),
     start: () => advance('start'),
     quit: () => enter('setup'),

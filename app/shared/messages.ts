@@ -8,6 +8,9 @@ export type AppState = 'setup' | 'locking' | 'play' | 'winddown' | 'night' | 'go
     not made for this system, failed, or a web page, which can never have one. */
 export type LockStatus = 'ready' | 'partial' | 'missing' | 'failed' | 'web';
 
+/** A newer version of the app. `ready` is put in place when the app quits. */
+export type UpdateStatus = { is: 'none' | 'ready' | 'failed' } | { is: 'available'; version: string } | { is: 'fetching'; percent: number };
+
 /** What the preload script gives the page. */
 export interface Bridge {
   /** `age` is how long ago the state began, in ms: more than nothing when a page has crashed and come back. */
@@ -15,6 +18,9 @@ export interface Bridge {
   /** True while Q and P are held and the lock is about to toggle. */
   onHold(listener: (holding: boolean) => void): void;
   onLock(listener: (status: LockStatus) => void): void;
+  onUpdate(listener: (status: UpdateStatus) => void): void;
+  /** Fetch the newer version and start it. */
+  update(): void;
   /** Say that the listeners are in place; the state and the lock status come in reply. */
   ready(): void;
   start(): void;

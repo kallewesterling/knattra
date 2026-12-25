@@ -7,7 +7,21 @@ makes one gentle thing happen, and no key press should reach the rest of the com
 ([docs/LEAKS.md](docs/LEAKS.md)). On other systems nothing holds back the desktop's own shortcuts, and
 the start panel says so. No child has tried it yet.
 
-## Run
+## Download
+
+For Linux on an ordinary PC (x64): `Knattra.AppImage` from the [newest release](https://github.com/kallewesterling/knattra/releases/latest),
+once there is one. Make it executable and open it:
+
+```
+chmod +x Knattra.AppImage
+./Knattra.AppImage
+```
+
+The desktop lock works on Hyprland only, and needs the tools in the table below. When the start panel opens, the
+app asks GitHub if there is a newer version. If there is, the panel offers it. Nothing is fetched until you press
+Uppdatera, and never during play. There is no download for macOS or Windows, as there is no lock for them yet.
+
+## Run from the code
 
 Needs Node 22.18 or newer. The first start downloads Electron (about 275 MB unpacked).
 
@@ -71,6 +85,15 @@ gh workflow run pages.yml
 It can lie in any folder on any site: `npx vite build` puts it in `dist/renderer/`, and every address in
 it is relative. The address of the page must end with a slash. Send the licences along, as `pages.yml` does.
 
+## Release
+
+1. Raise the version: `npm version 0.2.0 --no-git-tag-version`, commit, and push `main`.
+2. `git tag v0.2.0 && git push origin v0.2.0` (admins only). `release.yml` builds and tests the app and makes a draft release.
+3. Look at the draft on GitHub, try its file, and publish it. From then on it is the download, and the installed apps offer it. A published release cannot be changed: mend a mistake with a new version.
+
+`gh workflow run release.yml` builds and tests without making a release, and `npm run package` does it here, in `release/`.
+Then `node tests/package.mjs release/Knattra.AppImage` tries the finished app.
+
 ## Test
 
 ```
@@ -102,6 +125,7 @@ checks the web version; give it the address of a subfolder to try that too. `KNA
 - `app/assets/audio/` — voice and animal sounds, made once by `tools/make-audio.mts` with ElevenLabs
 - `lock/hyprland/knattra-lock` — keeps the desktop away from the keyboard and touchpad
 - `app/shared/` — the state machine, the two ways out, settings, words and voice lines, used by Electron and the browser preview
+- `electron-builder.yml`, `build/` — how the download is made, and its icon
 - `tests/`, `docs/`
 
 The spec, dossier and devlog are in the Longhi-Westerling vault under `CLAUDETE/knattra/`.

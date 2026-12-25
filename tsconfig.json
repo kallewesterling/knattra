@@ -5,5 +5,5 @@
     "strict": true, "noUncheckedIndexedAccess": true, "noEmit": true, "skipLibCheck": true
   },
   "include": ["app/renderer", "app/shared", "tests/*.ts"],
-  "exclude": ["tests/lock.test.ts", "tests/helper.test.ts"]
+  "exclude": ["tests/lock.test.ts", "tests/helper.test.ts", "tests/update.test.ts"]
 }

@@ -1,10 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { AppState, Bridge, LockStatus } from '../shared/messages';
+import type { AppState, Bridge, LockStatus, UpdateStatus } from '../shared/messages';
 
 const bridge: Bridge = {
   onState: (listener) => void ipcRenderer.on('state', (_e, state: AppState, age: number) => listener(state, age)),
   onHold: (listener) => void ipcRenderer.on('hold', (_e, holding: boolean) => listener(holding)),
   onLock: (listener) => void ipcRenderer.on('lock', (_e, status: LockStatus) => listener(status)),
+  onUpdate: (listener) => void ipcRenderer.on('update', (_e, status: UpdateStatus) => listener(status)),
+  update: () => ipcRenderer.send('update'),
   ready: () => ipcRenderer.send('ready'),
   start: () => ipcRenderer.send('start'),
   quit: () => ipcRenderer.send('quit'),

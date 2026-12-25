@@ -2,11 +2,12 @@ import { app, BrowserWindow, ipcMain, Menu, powerSaveBlocker, session, type IpcM
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { AppState, LockStatus } from '../shared/messages';
+import type { AppState, LockStatus, UpdateStatus } from '../shared/messages';
 import { ExitWatcher, HOLD_MS } from '../shared/exits';
 import { clean, WINDDOWN_MS, type Settings } from '../shared/settings';
 import { GOODNIGHT_MS, isLit, isLocked, next, type StateEvent } from '../shared/state';
 import { SystemLock } from './lock';
+import { canUpdate, Updates } from './update';
 
 // Both ways out are detected here, not in the page, so they keep working when the page hangs.
 // This process only watches keys and must never cancel them: Chromium drops the key-up of a
@@ -25,6 +26,7 @@ let holdTimer: NodeJS.Timeout | undefined;
 let awake: number | undefined;
 let clock: NodeJS.Timeout | undefined;
 let lock: SystemLock;
+let updates: Updates | undefined;
 let settings: Settings;
 const timeScale = Number(process.env.KNATTRA_TIME_SCALE) || 1;
 const exits = new ExitWatcher();
@@ -33,7 +35,7 @@ const PLAIN = `data:text/html;charset=utf-8,${encodeURIComponent('<title>Knattra
 /** Recordings stay between a click by mistake and more than eight seconds can fill. */
 const SOUND_BYTES = [500, 2_000_000] as const;
 
-function send(channel: 'state' | 'hold' | 'lock', ...values: (string | boolean | number)[]): void {
+function send(channel: 'state' | 'hold' | 'lock' | 'update', ...values: (string | boolean | number | UpdateStatus)[]): void {
   if (!win.isDestroyed() && !win.webContents.isCrashed()) win.webContents.send(channel, ...values);
 }
 const sendState = (): void => send('state', state, performance.now() - stateAt);
@@ -226,7 +228,9 @@ if (!app.requestSingleInstanceLock()) {
     listening = true;
     send('lock', lock.status);
     sendState();
+    updates?.hello();
   });
+  ipcMain.on('update', (event) => ours(event) && updates?.fetch());
   ipcMain.on('start', (event) => ours(event) && advance('start'));
   ipcMain.on('quit', (event) => ours(event) && (isLocked(state) || app.quit()));
 
@@ -257,6 +261,7 @@ if (!app.requestSingleInstanceLock()) {
         tell('failed');
       },
     );
+    if (canUpdate()) updates = new Updates((status) => send('update', status), () => isLocked(state));
     createWindow();
   });
 }

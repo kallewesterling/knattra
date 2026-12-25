@@ -1,6 +1,6 @@
 import { MINUTES, type Settings } from '../../shared/settings';
 import { LOOKS, SCENES, SEASONS, SKIES } from '../../shared/content';
-import type { Bridge, LockStatus } from '../../shared/messages';
+import type { Bridge, LockStatus, UpdateStatus } from '../../shared/messages';
 import type { AudioEngine } from '../core/audio';
 import { Recorder } from './recorder';
 
@@ -29,6 +29,7 @@ type Switch = 'voice' | 'letterSounds' | 'calm' | 'lively' | 'trackpad';
 export class Setup {
   private panel = document.querySelector<HTMLElement>('#setup')!;
   private notice = el('p', { className: 'notice', hidden: true });
+  private news = el('p', { className: 'news', hidden: true });
   private recorder: Recorder | null = null;
   private about = el('p', { className: 'about' });
   /** What a scene under water has no use for. */
@@ -60,7 +61,7 @@ export class Setup {
     this.panel.append(
       el('div', { className: 'choices' },
         el('h1', {}, 'Knattra'),
-        this.notice,
+        this.notice, this.news,
         el('section', {}, this.choice('scene', 'Vad ska vi leka?', Object.entries(SCENES).map(([value, { name }]) => ({ value, name })), 'cards'), this.about),
         el('section', {}, el('h2', {}, 'Världen'), this.choice('look', 'Stil', names(LOOKS)), ...this.above,
           this.toggle('trackpad', 'Vrid världen med styrplattan', 'Åt sidan snurrar, neråt visar ovanifrån. Prova här bredvid: klicka och dra.')),
@@ -90,6 +91,19 @@ export class Setup {
   lock(status: LockStatus): void {
     this.notice.hidden = status === 'ready';
     this.notice.textContent = NOTICES[status];
+  }
+  /** A newer version. The app starts again by itself when it has been fetched. */
+  update(status: UpdateStatus): void {
+    this.news.hidden = status.is === 'none';
+    if (status.is === 'available') {
+      const get = el('button', { type: 'button', className: 'plain', textContent: 'Uppdatera' });
+      get.addEventListener('click', () => this.bridge.update());
+      this.news.replaceChildren(`Det finns en ny version, ${status.version}.`, get);
+    } else {
+      this.news.textContent = status.is === 'fetching' ? `Hämtar den nya versionen: ${status.percent} %. Sedan startar Knattra om.`
+        : status.is === 'ready' ? 'Den nya versionen startar nästa gång ni öppnar Knattra.'
+        : 'Den nya versionen gick inte att hämta. Försök igen nästa gång ni öppnar Knattra.';
+    }
   }
   /** Play begins. */
   leave(): void {

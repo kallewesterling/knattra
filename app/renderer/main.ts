@@ -251,6 +251,7 @@ bridge.onState((newState, age) => {
 });
 bridge.onHold((holding) => document.body.classList.toggle('holding', holding));
 bridge.onLock((status) => setup.lock(status));
+bridge.onUpdate((status) => setup.update(status));
 document.body.dataset.ready = 'yes';
 bridge.ready();
 requestAnimationFrame(draw);
