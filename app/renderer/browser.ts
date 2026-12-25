@@ -1,9 +1,11 @@
 /// <reference types="vite/client" />
 import type { AppState, Bridge } from '../shared/messages';
 import { ExitWatcher, HOLD_KEYS, HOLD_MS } from '../shared/exits';
-import { clean, WINDDOWN_MS } from '../shared/settings';
+import { clean, WINDDOWN_MS, type Settings } from '../shared/settings';
 import { GOODNIGHT_MS, isLocked, next, type StateEvent } from '../shared/state';
 
+/** A name of its own: other pages on the same site share this storage. */
+const KEY = 'knattra.settings';
 const CLIPS = import.meta.glob<string>('../assets/audio/*.ogg', { query: '?url&no-inline', import: 'default', eager: true });
 
 /** A browser does not always tell when a key comes up: never for Caps Lock on a Mac, nor for a key pressed with
@@ -14,46 +16,56 @@ const FORGET_MS = 3000;
 type KeyboardLock = { keyboard?: { lock?(): Promise<void> } };
 
 /**
- * Stands in for Electron when the page is opened in an ordinary browser, on the web or to try the scenes out.
+ * Stands in for Electron when the page is opened in an ordinary browser, as a preview or published.
  * It is not a safe lock: some of the browser's and the desktop's own shortcuts still work.
  */
 export function browserBridge(): Bridge {
   const exits = new ExitWatcher();
   let state: AppState = 'setup';
   let timer: number | undefined;
-  let onState = (_state: AppState): void => {};
+  let onState = (_state: AppState, _age: number): void => {};
   let onHold = (_holding: boolean): void => {};
 
   const timeScale = Number(new URLSearchParams(location.search).get('speed')) || 1;
-  const stored = () => clean(JSON.parse(localStorage.getItem('settings') ?? 'null'));
+  /** The storage can be switched off, full or hold something else. The choices then last until the page closes. */
+  const stored = (): Settings => {
+    try {
+      return clean(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
+    } catch {
+      return clean(null);
+    }
+  };
+  let settings = stored();
   let clock: number | undefined;
 
   const enter = (newState: AppState): void => {
+    if (newState === state) return;
     state = newState;
-    onState(state);
+    onState(state, 0);
     clearTimeout(clock);
-    const { minutes } = stored();
+    if (state === 'locking') return advance('locked'); // there is nothing to wait for
+    const { minutes } = settings;
     if (state === 'play' && minutes) clock = setTimeout(() => advance('sunset'), (minutes * 60_000) / timeScale);
     if (state === 'winddown') clock = setTimeout(() => advance('asleep'), WINDDOWN_MS / timeScale);
     if (state === 'goodnight') clock = setTimeout(() => advance('asleep'), GOODNIGHT_MS);
-    // Fullscreen can be refused, for instance on a phone. The preview works without it.
-    if (isLocked(state)) {
+    // Fullscreen can be refused, for instance on a phone. The page works without it.
+    if (state === 'play') {
       document.documentElement.requestFullscreen?.()
         .then(() => (navigator as KeyboardLock).keyboard?.lock?.())
         .catch(() => {});
-    }
-    else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    } else if (!isLocked(state) && document.fullscreenElement) document.exitFullscreen().catch(() => {});
   };
   const advance = (event: StateEvent): void => enter(next(state, event));
   const syncHold = (): void => {
-    if (exits.holdSince !== null && timer === undefined) {
+    const held = exits.holdSince !== null;
+    if (held && timer === undefined) {
       onHold(true);
       timer = setTimeout(() => {
         exits.consumeHold();
         syncHold();
         advance('toggle');
       }, HOLD_MS);
-    } else if (exits.holdSince === null && timer !== undefined) {
+    } else if (!held && timer !== undefined) {
       clearTimeout(timer);
       timer = undefined;
       onHold(false);
@@ -106,27 +118,42 @@ export function browserBridge(): Bridge {
   addEventListener('blur', () => {
     exits.clear();
     down.clear();
+    letGo();
     syncHold();
   });
 
   return {
     onState: (listener) => (onState = listener),
     onHold: (listener) => (onHold = listener),
-    onLock: (listener) => listener('missing'),
-    ready: () => onState(state),
+    onLock: (listener) => listener('web'),
+    ready: () => onState(state, 0),
     start: () => advance('start'),
     quit: () => enter('setup'),
-    load: async () => stored(),
-    save: (settings) => localStorage.setItem('settings', JSON.stringify(settings)),
+    load: async () => settings,
+    save: (changed) => {
+      settings = clean(changed);
+      try {
+        localStorage.setItem(KEY, JSON.stringify(settings));
+      } catch {}
+    },
     clip: async (id) => {
       const url = CLIPS[`../assets/audio/${id}.ogg`];
-      const answer = url ? await fetch(url).catch(() => null) : null;
-      return answer?.ok ? answer.arrayBuffer() : null;
+      if (!url) return null;
+      // A phone on a train loses one now and then, and a sound that is lost stays silent.
+      for (let wait = 300; wait < 3000; wait *= 3) {
+        try {
+          const answer = await fetch(url);
+          if (answer.ok) return await answer.arrayBuffer();
+          if (answer.status < 500) return null;
+        } catch {}
+        await new Promise((done) => setTimeout(done, wait));
+      }
+      return null;
     },
     recorded: async () => [],
-    record: async () => {},
-    web: true,
+    record: async () => false,
     timeScale,
     weather: new URLSearchParams(location.search).get('weather') ?? undefined,
+    web: true,
   };
 }

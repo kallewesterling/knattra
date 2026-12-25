@@ -55,6 +55,18 @@ describe('two-key hold', () => {
     watcher.down('KeyP', 2100);
     expect(watcher.holdSince).toBeNull();
   });
+  it('does not fire again when a third key is tapped during the same hold', () => {
+    const watcher = new ExitWatcher();
+    watcher.down('KeyQ', 0);
+    watcher.down('KeyP', 0);
+    watcher.consumeHold();
+    watcher.down('KeyA', 2100);
+    watcher.up('KeyA', 2200);
+    expect(watcher.holdSince).toBeNull();
+    watcher.up('KeyP', 2300);
+    watcher.down('KeyP', 2400);
+    expect(watcher.holdSince).toBe(2400);
+  });
   it('works after focus was lost with a key down', () => {
     const watcher = new ExitWatcher();
     watcher.down('KeyA', 0);

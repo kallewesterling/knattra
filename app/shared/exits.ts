@@ -11,6 +11,8 @@ export class ExitWatcher {
   /** When Q and P became the only keys down, or null if they are not. */
   holdSince: number | null = null;
   private held = new Set<string>();
+  /** This hold has been acted on, and Q or P must come up before the next one. */
+  private used = false;
   private matched = 0;
   private lastLetterAt = 0;
   private lastOtherAt = -Infinity;
@@ -43,6 +45,7 @@ export class ExitWatcher {
   /** Focus was lost, so key-ups may have been missed. */
   clear(): void {
     this.held.clear();
+    this.used = false;
     this.holdSince = null;
     this.matched = 0;
   }
@@ -50,11 +53,13 @@ export class ExitWatcher {
   /** Call when the hold has been acted on: the keys must come up before it counts again. */
   consumeHold(): void {
     this.holdSince = null;
+    this.used = true;
   }
 
   private updateHold(now: number): void {
-    const only = this.held.size === HOLD_KEYS.length && HOLD_KEYS.every((k) => this.held.has(k));
-    this.holdSince = only ? now : null;
+    const both = HOLD_KEYS.every((k) => this.held.has(k));
+    if (!both) this.used = false;
+    this.holdSince = both && this.held.size === HOLD_KEYS.length && !this.used ? now : null;
   }
 
   private matchWord(code: string, now: number): boolean {

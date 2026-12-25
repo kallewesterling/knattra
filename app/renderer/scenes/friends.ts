@@ -7,7 +7,7 @@ import { Actor } from '../world/actor';
 import type { Style } from '../world/rig';
 import * as animals from '../world/animals';
 import { HUT, HUT_DOOR, Island } from '../world/island';
-import { ball, C, clamp01, dice, ease, group, put, rod, tube } from '../world/kit';
+import { ball, C, clamp01, dice, ease, group, put, rod, scrap, tube } from '../world/kit';
 import type { Rig } from '../world/rig';
 import { Sparks } from '../world/sparks';
 import type { Solid } from '../world/steer';
@@ -82,7 +82,8 @@ export class Friends implements Scene {
     this.cast = CAST[name];
     this.places = PLACES[name];
     this.underWater = name === 'havet';
-    this.clips = this.cast.flatMap(({ id }) => [`ljud-${id}`, `say-${id}`, `more-${id}`]);
+    // Some have a sound that is made here, and no file.
+    this.clips = this.cast.flatMap(({ id }, i) => [...(this.places[i]!.sound ? [] : [`ljud-${id}`]), `say-${id}`, `more-${id}`]);
     const style: Style = name === 'hagen' ? 'walk' : name === 'havet' ? 'float' : 'drive';
     this.actors = this.places.map(({ make, at, facing, size }) => {
       const onGround = name === 'havet' && at[1] === 0;
@@ -286,6 +287,9 @@ export class Friends implements Scene {
       actor.update(dt);
     });
     this.dropApple(dt);
+  }
+  dispose(): void {
+    scrap(this.root);
   }
   private dropApple(dt: number): void {
     const { apple } = this;

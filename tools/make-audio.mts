@@ -4,7 +4,7 @@
 //
 //   node tools/make-audio.mts [--dry-run] [--only=PREFIX]
 //
-// Uses the ElevenLabs CLI's own login (npx @elevenlabs/cli auth login), so there is no key here.
+// Uses the ElevenLabs CLI's own login (npx elevenlabs auth login), so there is no key here.
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { promisify } from 'node:util';
@@ -59,7 +59,7 @@ async function worker(): Promise<void> {
     try {
       // A raw file that is there was paid for already; only the finishing is done again.
       if (!existsSync(`${raw}${job.id}.mp3`)) {
-        await run('npx', ['-y', '@elevenlabs/cli@latest', ...job.args,
+        await run('npx', ['--no-install', 'elevenlabs', ...job.args,
           '--output-format', 'mp3_44100_128', '-o', `${raw}${job.id}.mp3`]);
       }
       await finish(job.id);

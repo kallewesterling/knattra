@@ -1,10 +1,11 @@
-import { app, BrowserWindow, ipcMain, Menu, powerSaveBlocker, session } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, powerSaveBlocker, session, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import type { AppState, LockStatus } from '../shared/messages';
 import { ExitWatcher, HOLD_MS } from '../shared/exits';
 import { clean, WINDDOWN_MS, type Settings } from '../shared/settings';
-import { GOODNIGHT_MS, isLocked, next, type StateEvent } from '../shared/state';
+import { GOODNIGHT_MS, isLit, isLocked, next, type StateEvent } from '../shared/state';
 import { SystemLock } from './lock';
 
 // Both ways out are detected here, not in the page, so they keep working when the page hangs.
@@ -13,6 +14,12 @@ import { SystemLock } from './lock';
 
 let win: BrowserWindow;
 let state: AppState = 'setup';
+/** This process has the session's clock. A page that comes back after a crash is told how far it has come. */
+let stateAt = performance.now();
+/** The page listens. Until then nothing is locked: an empty window has nothing to play. */
+let listening = false;
+/** The page crashed too often and a plain one took its place, which has no start panel. */
+let broken = false;
 let quitting = false;
 let holdTimer: NodeJS.Timeout | undefined;
 let awake: number | undefined;
@@ -22,28 +29,39 @@ let settings: Settings;
 const timeScale = Number(process.env.KNATTRA_TIME_SCALE) || 1;
 const exits = new ExitWatcher();
 const crashes: number[] = [];
+const PLAIN = `data:text/html;charset=utf-8,${encodeURIComponent('<title>Knattra</title><body style="background:#000;color:#777;font:16px sans-serif">Något gick fel. Skriv vuxen för att avsluta.')}`;
+/** Recordings stay between a click by mistake and more than eight seconds can fill. */
+const SOUND_BYTES = [500, 2_000_000] as const;
 
-function send(channel: 'state' | 'hold' | 'lock', value: string | boolean): void {
-  if (!win.isDestroyed() && !win.webContents.isCrashed()) win.webContents.send(channel, value);
+function send(channel: 'state' | 'hold' | 'lock', ...values: (string | boolean | number)[]): void {
+  if (!win.isDestroyed() && !win.webContents.isCrashed()) win.webContents.send(channel, ...values);
 }
+const sendState = (): void => send('state', state, performance.now() - stateAt);
+/** Messages count only from the page itself. */
+const ours = (event: IpcMainEvent | IpcMainInvokeEvent): boolean => event.senderFrame === win.webContents.mainFrame;
 
 function advance(event: StateEvent): void {
+  if (state === 'setup' && !listening) return;
   const before = state;
   state = next(state, event);
   if (state === before) return;
+  // The plain page has nothing to go back to.
+  if (broken && !isLocked(state)) return app.quit();
+  stateAt = performance.now();
   const locked = isLocked(state);
   if (locked) void lock.engage(settings.volume, settings.trackpad);
   else lock.release();
   runClock();
   win.setKiosk(locked);
   win.setAlwaysOnTop(locked, 'screen-saver');
-  if (locked && awake === undefined) {
+  if (isLit(state) && awake === undefined) {
     awake = powerSaveBlocker.start('prevent-display-sleep');
-  } else if (!locked && awake !== undefined) {
+  } else if (!isLit(state) && awake !== undefined) {
     powerSaveBlocker.stop(awake);
     awake = undefined;
   }
-  send('state', state);
+  sendState();
+  if (state === 'locking' && !lock.available) advance('locked'); // nothing to wait for
 }
 
 /** The sun sets when the time is up, and it is night when the sunset is over. */
@@ -69,6 +87,12 @@ function read(path: string): Buffer | null {
   }
 }
 
+/** Never leaves half a file, whatever happens on the way. */
+function write(path: string, data: string | Buffer): void {
+  writeFileSync(`${path}.new`, data);
+  renameSync(`${path}.new`, path);
+}
+
 function serveFiles(): void {
   const saved = read(file('settings.json'));
   try {
@@ -76,20 +100,37 @@ function serveFiles(): void {
   } catch {
     settings = clean(null);
   }
-  mkdirSync(file('voice'), { recursive: true });
-  ipcMain.handle('load', () => settings);
-  ipcMain.on('save', (_e, raw) => {
+  ipcMain.handle('load', (event) => (ours(event) ? settings : null));
+  ipcMain.on('save', (event, raw) => {
+    if (!ours(event) || isLocked(state)) return;
     settings = clean(raw);
-    writeFileSync(file('settings.json.new'), JSON.stringify(settings, null, 2));
-    renameSync(file('settings.json.new'), file('settings.json'));
+    try {
+      write(file('settings.json'), JSON.stringify(settings, null, 2));
+    } catch (error) {
+      console.error('The settings hold for now but were not saved.', error);
+    }
   });
-  ipcMain.handle('clip', (_e, id) =>
-    isId(id) ? (read(file('voice', `${id}.webm`)) ?? read(join(__dirname, '../../app/assets/audio', `${id}.ogg`))) : null);
-  ipcMain.handle('recorded', () => readdirSync(file('voice')).map((name) => name.replace('.webm', '')));
-  ipcMain.handle('record', (_e, id, sound: ArrayBuffer | null) => {
-    if (!isId(id)) return;
-    if (sound) writeFileSync(file('voice', `${id}.webm`), Buffer.from(sound));
-    else rmSync(file('voice', `${id}.webm`), { force: true });
+  ipcMain.handle('clip', (event, id, builtIn) => {
+    if (!ours(event) || !isId(id)) return null;
+    return (builtIn ? null : read(file('voice', `${id}.webm`))) ?? read(join(__dirname, '../../app/assets/audio', `${id}.ogg`));
+  });
+  ipcMain.handle('recorded', (event) => {
+    if (!ours(event)) return [];
+    mkdirSync(file('voice'), { recursive: true });
+    return readdirSync(file('voice')).filter((name) => name.endsWith('.webm')).map((name) => name.slice(0, -5));
+  });
+  // What goes wrong here is thrown to the page, which tells the parent.
+  ipcMain.handle('record', (event, id, sound: unknown) => {
+    if (!ours(event) || !isId(id) || isLocked(state)) return false;
+    const path = file('voice', `${id}.webm`);
+    if (sound === null) {
+      rmSync(path, { force: true });
+      return true;
+    }
+    if (!(sound instanceof ArrayBuffer) || sound.byteLength < SOUND_BYTES[0] || sound.byteLength > SOUND_BYTES[1]) return false;
+    mkdirSync(file('voice'), { recursive: true });
+    write(path, Buffer.from(sound));
+    return true;
   });
 }
 
@@ -117,6 +158,10 @@ function createWindow(): void {
     backgroundColor: '#a9d8ec',
     webPreferences: {
       preload: join(__dirname, 'preload.js'),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      webviewTag: false,
       devTools: false,
       spellcheck: false,
       // Sound must be ready for the first key press.
@@ -127,6 +172,8 @@ function createWindow(): void {
   });
 
   const page = win.webContents;
+  // WebRTC goes past the request filter below, so it gets no way out either.
+  page.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
   page.on('before-input-event', (_event, input) => {
     const now = performance.now();
     if (input.type === 'keyUp') {
@@ -136,7 +183,7 @@ function createWindow(): void {
       if (exits.down(input.code, now)) {
         // First a quick goodnight. Typed again, or when it is night already, quit at once.
         const before = state;
-        advance('exit');
+        if (!broken) advance('exit'); // there is no sunset to see on the plain page
         if (state === before) return app.quit();
       }
     }
@@ -147,9 +194,13 @@ function createWindow(): void {
   page.on('render-process-gone', () => {
     // Bring the world back, but do not loop on a page that cannot run.
     const now = performance.now();
+    listening = false;
     crashes.push(now);
-    if (crashes.filter((t) => now - t < 60_000).length > 3) app.quit();
-    else page.reload();
+    if (!broken && crashes.filter((t) => now - t < 60_000).length <= 3) return page.reload();
+    if (!isLocked(state)) return app.quit();
+    // Quitting would leave a child at an open desktop. The ways out need no more than a living page.
+    broken = true;
+    setTimeout(() => win.isDestroyed() || void page.loadURL(PLAIN), 500);
   });
 
   win.on('blur', () => {
@@ -170,29 +221,42 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', () => (quitting = true));
   app.on('window-all-closed', () => app.quit());
   // The page asks when it is listening. Sent on load, these would arrive too early and be lost.
-  ipcMain.on('ready', () => {
-    send('lock', lock.available ? 'ready' : 'missing');
-    send('state', state);
+  ipcMain.on('ready', (event) => {
+    if (!ours(event)) return;
+    listening = true;
+    send('lock', lock.status);
+    sendState();
   });
-  ipcMain.on('start', () => advance('start'));
-  ipcMain.on('quit', () => isLocked(state) || app.quit());
+  ipcMain.on('start', (event) => ours(event) && advance('start'));
+  ipcMain.on('quit', (event) => ours(event) && (isLocked(state) || app.quit()));
 
   void app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
+    // The page's own files and nothing else, neither on the network nor on the disk.
+    const home = pathToFileURL(join(__dirname, '..') + sep).href;
     session.defaultSession.webRequest.onBeforeRequest((details, done) =>
-      done({ cancel: !/^(file|blob|data):/.test(details.url) }),
+      done({ cancel: !details.url.startsWith(home) && !/^(blob|data):/.test(details.url) }),
     );
     // The microphone, for the parent's own recordings, and only while unlocked.
     session.defaultSession.setPermissionRequestHandler((_page, permission, done, details) =>
       // While locked, only the pointer, and only to keep it inside the page.
       done(isLocked(state) ? permission === 'pointerLock' && settings.trackpad :
         permission === 'media' && 'mediaTypes' in details && details.mediaTypes?.join() === 'audio'));
+    session.defaultSession.setPermissionCheckHandler((_page, permission) =>
+      isLocked(state) ? permission === 'pointerLock' && settings.trackpad : permission === 'media');
     serveFiles();
-    lock = new SystemLock((status: LockStatus) => {
-      // Never leave a child at a desktop that is not locked.
-      if (status === 'failed' && isLocked(state)) advance('toggle');
-      send('lock', status);
-    });
+    const tell = (status: LockStatus): void => send('lock', status);
+    lock = new SystemLock(
+      () => {
+        tell(lock.status);
+        advance('locked');
+      },
+      () => {
+        // Never leave a child at a desktop that is not locked.
+        if (isLocked(state)) advance('toggle');
+        tell('failed');
+      },
+    );
     createWindow();
   });
 }

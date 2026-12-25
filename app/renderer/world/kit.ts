@@ -21,6 +21,9 @@ export function mat(color: string): THREE.MeshStandardMaterial {
 }
 
 const SPHERE = sew(new THREE.SphereGeometry(1, 32, 22), 'ball');
+/** For what is only a few pixels wide, such as eyes and sparks. */
+const SMALL = sew(new THREE.SphereGeometry(1, 16, 12), 'ball');
+const SMALL_R = 0.2;
 const geometries = new Map<string, THREE.BufferGeometry>();
 function shared(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {
   let found = geometries.get(key);
@@ -37,7 +40,8 @@ function mesh(geometry: THREE.BufferGeometry, color: string, at: V3, turn: V3 = 
 
 /** An egg: `r` is one radius or three. */
 export function ball(color: string, r: number | V3, at: V3 = [0, 0, 0], turn?: V3): THREE.Mesh {
-  const made = mesh(SPHERE, color, at, turn);
+  const largest = typeof r === 'number' ? r : Math.max(...r);
+  const made = mesh(largest < SMALL_R ? SMALL : SPHERE, color, at, turn);
   if (typeof r === 'number') made.scale.setScalar(r);
   else made.scale.set(...r);
   return made;
@@ -74,6 +78,16 @@ export function put<T extends THREE.Object3D>(thing: T, at: V3, turn: V3 = [0, 0
   thing.rotation.set(...turn);
   thing.scale.setScalar(scale);
   return thing;
+}
+
+/** Gives back the graphics memory of everything in `root`. Shapes that are shared are sent again
+    when they are next drawn. */
+export function scrap(root: THREE.Object3D): void {
+  root.traverse((part) => {
+    if (!(part instanceof THREE.Mesh)) return;
+    part.geometry.dispose();
+    if (part instanceof THREE.InstancedMesh) part.dispose();
+  });
 }
 
 export const lerp = THREE.MathUtils.lerp;

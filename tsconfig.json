@@ -4,5 +4,6 @@
     "lib": ["es2023", "dom", "dom.iterable"], "types": [],
     "strict": true, "noUncheckedIndexedAccess": true, "noEmit": true, "skipLibCheck": true
   },
-  "include": ["app/renderer", "app/shared", "tests/*.ts"]
+  "include": ["app/renderer", "app/shared", "tests/*.ts"],
+  "exclude": ["tests/lock.test.ts", "tests/helper.test.ts"]
 }

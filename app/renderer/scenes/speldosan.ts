@@ -4,7 +4,7 @@ import type { KeyEvent } from '../core/keyboard';
 import { Actor } from '../world/actor';
 import * as animals from '../world/animals';
 import { Island } from '../world/island';
-import { ball, block, C, ease, group, put, rod } from '../world/kit';
+import { ball, block, C, ease, group, put, rod, scrap } from '../world/kit';
 import { Sparks } from '../world/sparks';
 import type { Scene, World } from './scene';
 
@@ -84,6 +84,9 @@ export class Speldosan implements Scene {
     if (!listener.asleep) listener.hop((0.35 + energy * 0.3) * (1 - sleepy * 0.6), energy);
   }
   quiet(): void {}
+  dispose(): void {
+    scrap(this.root);
+  }
 
   update(dt: number, sleepy: number): void {
     this.island.update(dt);

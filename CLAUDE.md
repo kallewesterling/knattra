@@ -11,7 +11,8 @@ spec when the design changes.
   admins make `v*` tags; a published release cannot be changed; workflows may use only GitHub's own actions,
   pinned to a full commit.
 - The app is safe for a child only on a system whose table in `docs/LEAKS.md` is filled in.
-- After any change to `lock/` or `app/main/lock.ts`, run `npm run leaks` on the laptop. It takes over
+- The page must keep working from a subfolder of a site: no address that starts with `/`.
+- After any change to `lock/` or `app/main/lock.ts`, run `npm test` on Linux and `npm run leaks` on the laptop. It takes over
   the screen, so say so first.
 - ElevenLabs costs credits: `tools/make-audio.mts` skips files that exist, and has `--dry-run`.
 - Never cancel key events in Electron's main process: Chromium then drops the key-ups, and tapping

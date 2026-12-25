@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { WEATHERS, type Season, type WeatherName } from '../../shared/content';
 import type { AudioEngine } from '../core/audio';
-import { ball, clamp01, ease, group, lerp, put, smooth } from './kit';
+import { ball, clamp01, ease, group, lerp, put, scrap, smooth } from './kit';
 import { sol } from './things';
 
 /** How dark the day gets, how grey the clouds are, and what falls. */
@@ -208,13 +208,11 @@ export class Weather {
   /** Gives back the graphics memory that only this sky used. */
   dispose(): void {
     for (const { mesh } of this.falling.values()) {
-      mesh.geometry.dispose();
       (mesh.material as THREE.Material).dispose();
-      mesh.dispose();
     }
+    scrap(this.root);
     this.grey.dispose();
     this.bolt.material.dispose();
-    this.bolt.root.children.forEach((part) => (part as THREE.Mesh).geometry.dispose());
   }
 }
 export const asWeather = (name: string | null | undefined): WeatherName | null => WEATHERS.find((one) => one === name) ?? null;

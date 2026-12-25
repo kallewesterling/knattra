@@ -4,17 +4,32 @@ import { join } from 'node:path';
 import type { LockStatus } from '../shared/messages';
 
 const HELPER = join(__dirname, '../../lock/hyprland/knattra-lock').replace('app.asar', 'app.asar.unpacked');
+/** A helper that has not locked after this long never will. */
+const PATIENCE_MS = 5000;
 
 /** Runs the system's lock helper while the app is locked. Only Hyprland has one so far. */
 export class SystemLock {
-  readonly available = Boolean(process.env.HYPRLAND_INSTANCE_SIGNATURE) && !process.env.KNATTRA_NO_LOCK && existsSync(HELPER);
+  readonly available: boolean;
+  /** What to tell the adult before anything has been locked. */
+  readonly status: LockStatus;
+  /** The helper in use. One that has been let go is no longer here, though it may still be restoring. */
   private child: ChildProcess | undefined;
   private leaving: Promise<void> = Promise.resolve();
   private wanted = false;
 
-  constructor(private onStatus: (status: LockStatus) => void) {
+  constructor(private onLocked: () => void, private onFailed: () => void, private helper = HELPER) {
+    this.available = Boolean(process.env.HYPRLAND_INSTANCE_SIGNATURE) && !process.env.KNATTRA_NO_LOCK && existsSync(helper);
+    if (!this.available) {
+      this.status = 'missing';
+      return;
+    }
     // A lock whose app and script were both killed may have left the desktop locked.
-    if (this.available) spawnSync(HELPER, ['restore'], { timeout: 5000 });
+    this.restore();
+    const said = spawnSync(helper, ['check'], { timeout: PATIENCE_MS }).stdout?.toString().trim();
+    this.status = said === 'ready' || said === 'partial' ? said : 'failed';
+  }
+  private restore(): void {
+    spawnSync(this.helper, ['restore'], { timeout: PATIENCE_MS });
   }
 
   /** With `touchpad` it stays on; other pointers are always switched off. */
@@ -22,21 +37,28 @@ export class SystemLock {
     if (!this.available || this.wanted) return;
     this.wanted = true;
     await this.leaving;
-    if (!this.wanted) return;
+    if (!this.wanted || this.child) return;
     // Its stdin closes when this process ends in any way, and that makes it restore the desktop.
-    const child = spawn(HELPER, ['hold', String(process.pid), (volume / 100).toFixed(2), ...(touchpad ? ['touchpad'] : [])], {
+    const child = spawn(this.helper, ['hold', String(process.pid), (volume / 100).toFixed(2), ...(touchpad ? ['touchpad'] : [])], {
       stdio: ['pipe', 'pipe', 'inherit'], detached: true,
     });
     this.child = child;
+    const late = setTimeout(() => child.kill('SIGKILL'), PATIENCE_MS);
     child.stdin.on('error', () => {});
-    child.stdout.on('data', (text: Buffer) => text.includes('locked') && this.onStatus('ready'));
+    child.stdout.on('data', (text: Buffer) => {
+      if (!text.includes('locked')) return;
+      clearTimeout(late);
+      if (this.child === child) this.onLocked();
+    });
     this.leaving = new Promise((done) => {
       const ended = (): void => {
-        if (this.child === child) this.child = undefined;
-        if (this.wanted) {
+        clearTimeout(late);
+        // Only the helper in use can have failed. One that was let go has just finished.
+        if (this.child === child) {
+          this.child = undefined;
           this.wanted = false;
-          spawnSync(HELPER, ['restore'], { timeout: 5000 });
-          this.onStatus('failed');
+          this.restore();
+          this.onFailed();
         }
         done();
       };
@@ -48,5 +70,6 @@ export class SystemLock {
   release(): void {
     this.wanted = false;
     this.child?.stdin?.end();
+    this.child = undefined;
   }
 }

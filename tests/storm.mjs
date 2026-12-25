@@ -129,9 +129,21 @@ async function crash() {
     now = await state();
   }
   assert.equal(now, 'play', 'the page did not come back locked after a crash');
+  // A page that keeps crashing must not end in an open desktop.
+  for (let i = 0; i < 4; i++) {
+    // The system can take seconds to finish off a crashed page, and one that is dying cannot crash again.
+    await app.evaluate(({ BrowserWindow }) => new Promise((done) => {
+      const page = BrowserWindow.getAllWindows()[0].webContents;
+      page.once('render-process-gone', () => done());
+      page.forcefullyCrashRenderer();
+    }));
+    await new Promise((done) => setTimeout(done, 1500));
+  }
+  const says = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.executeJavaScript('document.body.innerText'));
+  assert.match(says, /Något gick fel/, 'the app is not still there after many crashes');
   const closed = closes(app);
-  await typeWord(app);
-  assert.ok(await closed, 'the exit word did not quit after a crash');
+  await typeWord(app, 'VUXEN');
+  assert.ok(await closed, 'the exit word did not quit after many crashes');
 }
 
 /** A parent's recording replaces the built-in voice, and can be taken away again. Uses a pretend microphone. */
@@ -149,6 +161,63 @@ async function record() {
   await page.waitForSelector('text=Sparad.');
   assert.deepEqual(await recorded(), ['say-tupp']);
   assert.notEqual(await length('say-tupp'), builtIn, 'the recording is not used');
+  // A double click must not replace it, nor leave a microphone on.
+  await page.evaluate(() => {
+    window.microphones = [];
+    const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (wanted) => {
+      await new Promise((done) => setTimeout(done, 250));
+      const one = await real(wanted);
+      window.microphones.push(one);
+      return one;
+    };
+  });
+  await page.waitForTimeout(1500); // it plays the line back
+  const mine = await length('say-tupp');
+  await page.evaluate(() => new Promise((done) => {
+    const button = document.querySelector('.recorder .start');
+    // Stopped at once, from inside the page: from here it takes long enough to catch a beep on a slow computer.
+    new MutationObserver((_, observer) => {
+      if (!button.classList.contains('recording')) return;
+      observer.disconnect();
+      button.click();
+      done();
+    }).observe(button, { attributeFilter: ['class'] });
+    button.click();
+    button.click();
+  }));
+  await page.waitForSelector('.recorder .start:not(.recording, :disabled)'); // neither recording nor saving
+  assert.equal(await length('say-tupp'), mine, 'an empty recording replaced the good one');
+  assert.match(await page.textContent('.recorder .message'), /hördes ingenting/, 'nobody is told that the recording was empty');
+  assert.deepEqual(await page.evaluate(() => window.microphones.map((one) => one.active)), [false], 'a microphone is still on');
+  // The eight seconds belong to one recording.
+  await page.click('text=Nästa');
+  await page.click('.recorder .start');
+  await page.waitForSelector('.recorder .recording');
+  await page.waitForTimeout(1000);
+  await page.click('.recorder .start');
+  await page.waitForSelector('text=Sparad.');
+  await page.waitForTimeout(4500);
+  await page.click('.recorder .start');
+  await page.waitForSelector('.recorder .recording');
+  await page.waitForTimeout(4000);
+  assert.equal(await page.isVisible('.recorder .recording'), true, 'the last recording ended this one');
+  // Play begins: the microphone goes off and nothing is saved.
+  await send(app, 'keyDown', 'Q', 'P');
+  await inState(page, 'play');
+  await send(app, 'keyUp', 'Q', 'P');
+  await page.waitForTimeout(500);
+  assert.equal(await page.evaluate(() => window.microphones.some((one) => one.active)), false, 'the microphone is on during play');
+  await send(app, 'keyDown', 'Q', 'P');
+  await inState(page, 'setup');
+  await send(app, 'keyUp', 'Q', 'P');
+  await page.click('text=Spela in egna röster');
+  await page.click('text=Föregående');
+  await page.click('text=Föregående');
+  while ((await page.textContent('.recorder .count')).startsWith('Rad 1 ') === false) await page.click('text=Föregående');
+  const second = (await recorded()).filter((id) => id !== 'say-tupp');
+  assert.equal(second.length, 1);
+  await page.evaluate((id) => window.knattra.record(id, null), second[0]);
   await page.click('text=Ta bort min');
   await page.waitForSelector('text=Borttagen.');
   assert.deepEqual(await recorded(), []);

@@ -15,6 +15,13 @@ const PICTURES: Record<string, string> = {
   hagen: '🐮', havet: '🐠', vagen: '🚗', speldosan: '🎵', ord: '🔤',
   vaxlande: '🌦️', sol: '☀️', moln: '☁️', regn: '🌧️', hagel: '🧊', aska: '⛈️', sno: '❄️',
 };
+const NOTICES: Record<LockStatus, string> = {
+  ready: '',
+  partial: 'Låset fungerar, men volymen eller aviseringarna kan inte styras på den här datorn.',
+  missing: 'Datorns egna kortkommandon kan inte stängas av här. Lämna inte barnet ensamt med datorn.',
+  failed: 'Låset fungerar inte, så leken stoppas. Starta om Knattra innan ni leker vidare.',
+  web: 'Det här är en smakbit för webben. Hela Knattra är en app för datorn: den är gjord för tangentbordet, och bara den kan hålla resten av datorn låst. Lämna inte barnet ensamt här.',
+};
 type Choice = 'scene' | 'season' | 'look' | 'weather' | 'minutes';
 type Switch = 'voice' | 'letterSounds' | 'calm' | 'lively' | 'trackpad';
 
@@ -22,6 +29,7 @@ type Switch = 'voice' | 'letterSounds' | 'calm' | 'lively' | 'trackpad';
 export class Setup {
   private panel = document.querySelector<HTMLElement>('#setup')!;
   private notice = el('p', { className: 'notice', hidden: true });
+  private recorder: Recorder | null = null;
   private about = el('p', { className: 'about' });
   /** What a scene under water has no use for. */
   private above: HTMLFieldSetElement[];
@@ -32,11 +40,11 @@ export class Setup {
       audio.resume(); // a browser allows sound only after a click
       bridge.start();
     });
-    const quit = el('button', { type: 'button', className: 'plain', textContent: 'Avsluta', hidden: bridge.web ?? false });
+    const quit = el('button', { type: 'button', className: 'plain', textContent: 'Avsluta', hidden: bridge.web ?? false }); // a page cannot close itself
     quit.addEventListener('click', () => bridge.quit());
     const record = el('button', { type: 'button', className: 'plain', textContent: 'Spela in egna röster', hidden: bridge.web ?? false });
-    const recorder = new Recorder(bridge, audio);
-    record.addEventListener('click', () => recorder.open());
+    if (!bridge.web) this.recorder = new Recorder(bridge, audio);
+    record.addEventListener('click', () => this.recorder?.open());
 
     const volume = el('input', { type: 'range', min: '10', max: '100', step: '5', value: String(settings.volume) });
     const volumeText = el('output', { textContent: `${settings.volume} %` });
@@ -58,11 +66,11 @@ export class Setup {
           this.toggle('trackpad', 'Vrid världen med styrplattan', 'Åt sidan snurrar, neråt visar ovanifrån. Prova här bredvid: klicka och dra.')),
         el('section', {}, el('h2', {}, 'Leken'),
           this.choice('minutes', 'Solen går ner efter', MINUTES.map((value) => ({ value, name: value ? `${value} min` : 'Aldrig' }))),
-          el('label', { className: 'slider' }, el('span', {}, 'Ljudstyrka när det är låst'), volume, volumeText, loud),
+          el('label', { className: 'slider', hidden: bridge.web ?? false }, el('span', {}, 'Ljudstyrka när det är låst'), volume, volumeText, loud),
           this.toggle('voice', 'Rösten säger orden')),
         el('details', {}, el('summary', {}, 'Fler val'),
           this.toggle('lively', 'Häng med när många tangenter trycks'),
-          this.toggle('letterSounds', 'Bokstavsljud i Ord', 'Från tre år.'),
+          ...(bridge.web ? [] : [this.toggle('letterSounds', 'Bokstavsljud i Ord', 'Från tre år.')]), // they are recorded
           this.toggle('calm', 'Enklare bild', 'För en långsam dator.'),
           record)),
       el('footer', {},
@@ -81,11 +89,11 @@ export class Setup {
 
   lock(status: LockStatus): void {
     this.notice.hidden = status === 'ready';
-    this.notice.textContent = this.bridge.web
-      ? 'Det här är en smakbit för webben. Hela Knattra är en app för datorn: den är gjord för tangentbordet, och bara den kan hålla resten av datorn låst. Lämna inte barnet ensamt här.'
-      : status === 'missing'
-      ? 'Datorns egna kortkommandon kan inte stängas av här. Lämna inte barnet ensamt med datorn.'
-      : 'Låset slutade fungera, så leken stoppades. Starta om Knattra innan ni leker vidare.';
+    this.notice.textContent = NOTICES[status];
+  }
+  /** Play begins. */
+  leave(): void {
+    this.recorder?.leave();
   }
 
   private set<K extends keyof Settings>(key: K, value: Settings[K]): void {

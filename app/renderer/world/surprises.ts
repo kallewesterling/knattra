@@ -3,7 +3,7 @@ import { NOTES, pitch, type AudioEngine } from '../core/audio';
 import type { KeyEvent } from '../core/keyboard';
 import type { Actor } from './actor';
 import { Island } from './island';
-import { C, clamp01, group, hoop, smooth } from './kit';
+import { C, clamp01, group, hoop, scrap, smooth } from './kit';
 import type { Sparks } from './sparks';
 import { MODELS } from './words';
 
@@ -98,6 +98,10 @@ export class Surprises {
     } };
   }
 
+  /** Also what is waiting for its next visit. */
+  dispose(): void {
+    for (const { thing } of this.built.values()) scrap(thing);
+  }
   update(dt: number): void {
     for (const [kind, one] of this.visits) {
       one.age += dt;
