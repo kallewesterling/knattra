@@ -11,9 +11,23 @@ page.on('pageerror', (error) => errors.push(error.message));
 page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
 const inState = (state) => page.waitForSelector(`body[data-state=${state}]`);
 
+const clips = [];
+page.on('response', (response) => response.url().includes('.ogg') && clips.push(response.status()));
+await page.addInitScript(() => {
+  const { keyboard } = navigator;
+  const lock = keyboard?.lock?.bind(keyboard);
+  if (lock) keyboard.lock = () => lock().then(() => { document.documentElement.dataset.keys = 'locked'; });
+});
+
 await page.goto(url);
+for (const name of ['Spela in egna röster', 'Avsluta']) {
+  assert.equal(await page.locator('#setup button', { hasText: name }).getAttribute('hidden'), '', `${name} does nothing in a browser`);
+}
 await page.click('#setup .start');
 await inState('play');
+await page.waitForSelector('html[data-keys=locked]', { state: 'attached' });
+await page.waitForTimeout(500);
+assert.ok(clips.length > 0 && clips.every((status) => status === 200), `the voice clips are missing: ${clips}`);
 assert.equal(await page.isVisible('#tip'), true, 'the exit tip is missing');
 await page.keyboard.press('g');
 await page.waitForTimeout(200);

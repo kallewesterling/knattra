@@ -24,6 +24,8 @@ export interface Bridge {
   recorded(): Promise<string[]>;
   /** Null deletes the recording. */
   record(id: string, sound: ArrayBuffer | null): Promise<void>;
+  /** In a browser: nothing can be recorded, and there is no program to quit. */
+  web?: boolean;
   /** Speeds up the session clock in tests. */
   timeScale: number;
   /** Tests and tries: this weather comes at once and stays. */

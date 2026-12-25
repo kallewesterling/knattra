@@ -5,6 +5,7 @@ Start with the newest entry in the devlog, then the dossier and the spec. They a
 spec when the design changes.
 
 - The GitHub repository, `kallewesterling/knattra`, is private. Do not make it public unless Kalle asks.
+  The browser version is public at westerling.nu/knattra. Run `pages.yml` only when Kalle asks for it.
 - The app is safe for a child only on a system whose table in `docs/LEAKS.md` is filled in.
 - After any change to `lock/` or `app/main/lock.ts`, run `npm run leaks` on the laptop. It takes over
   the screen, so say so first.

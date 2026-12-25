@@ -1,11 +1,17 @@
+/// <reference types="vite/client" />
 import type { AppState, Bridge } from '../shared/messages';
 import { ExitWatcher, HOLD_MS } from '../shared/exits';
 import { clean, WINDDOWN_MS } from '../shared/settings';
 import { GOODNIGHT_MS, isLocked, next, type StateEvent } from '../shared/state';
 
+const CLIPS = import.meta.glob<string>('../assets/audio/*.ogg', { query: '?url&no-inline', import: 'default', eager: true });
+
+/** Chromium only, and only in fullscreen: most shortcuts then come to the page. Holding Escape always gets out. */
+type KeyboardLock = { keyboard?: { lock?(): Promise<void> } };
+
 /**
- * Stands in for Electron when the page is opened in an ordinary browser, to try the scenes out.
- * It is not a lock: the browser's and the desktop's own shortcuts still work.
+ * Stands in for Electron when the page is opened in an ordinary browser, on the web or to try the scenes out.
+ * It is not a safe lock: some of the browser's and the desktop's own shortcuts still work.
  */
 export function browserBridge(): Bridge {
   const exits = new ExitWatcher();
@@ -27,7 +33,11 @@ export function browserBridge(): Bridge {
     if (state === 'winddown') clock = setTimeout(() => advance('asleep'), WINDDOWN_MS / timeScale);
     if (state === 'goodnight') clock = setTimeout(() => advance('asleep'), GOODNIGHT_MS);
     // Fullscreen can be refused, for instance on a phone. The preview works without it.
-    if (isLocked(state)) document.documentElement.requestFullscreen?.().catch(() => {});
+    if (isLocked(state)) {
+      document.documentElement.requestFullscreen?.()
+        .then(() => (navigator as KeyboardLock).keyboard?.lock?.())
+        .catch(() => {});
+    }
     else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   };
   const advance = (event: StateEvent): void => enter(next(state, event));
@@ -71,9 +81,14 @@ export function browserBridge(): Bridge {
     quit: () => enter('setup'),
     load: async () => stored(),
     save: (settings) => localStorage.setItem('settings', JSON.stringify(settings)),
-    clip: async () => null,
+    clip: async (id) => {
+      const url = CLIPS[`../assets/audio/${id}.ogg`];
+      const answer = url ? await fetch(url).catch(() => null) : null;
+      return answer?.ok ? answer.arrayBuffer() : null;
+    },
     recorded: async () => [],
     record: async () => {},
+    web: true,
     timeScale,
     weather: new URLSearchParams(location.search).get('weather') ?? undefined,
   };

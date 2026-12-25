@@ -47,9 +47,18 @@ page for recording your own voice over the built-in one. Settings and recordings
 npm run preview -- --host ADDRESS --port 8810
 ```
 
-The same scene and the same two ways out, on any system with a browser. It is for looking at the
-toy, not for a child: nothing is locked, Escape leaves fullscreen, and `vuxen` goes back to the
-start panel.
+The same scenes, voices and ways out, on any system with a browser. It is not a safe lock. In
+fullscreen, Chrome and Edge give the page most shortcuts, and holding Escape gets out. In Firefox and
+Safari nothing is held back and Escape leaves fullscreen. You cannot record your own voice there.
+
+## On the web
+
+The browser version is published at <https://westerling.nu/knattra/>, open to anyone, while this
+repository stays private. A push does not change the site. To publish what is on `main`:
+
+```
+gh workflow run pages.yml
+```
 
 ## Test
 

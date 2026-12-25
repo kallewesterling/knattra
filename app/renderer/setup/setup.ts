@@ -32,9 +32,9 @@ export class Setup {
       audio.resume(); // a browser allows sound only after a click
       bridge.start();
     });
-    const quit = el('button', { type: 'button', className: 'plain', textContent: 'Avsluta' });
+    const quit = el('button', { type: 'button', className: 'plain', textContent: 'Avsluta', hidden: bridge.web ?? false });
     quit.addEventListener('click', () => bridge.quit());
-    const record = el('button', { type: 'button', className: 'plain', textContent: 'Spela in egna röster' });
+    const record = el('button', { type: 'button', className: 'plain', textContent: 'Spela in egna röster', hidden: bridge.web ?? false });
     const recorder = new Recorder(bridge, audio);
     record.addEventListener('click', () => recorder.open());
 
