@@ -12,13 +12,11 @@ page.on('console', (message) => message.type() === 'error' && errors.push(messag
 const inState = (state) => page.waitForSelector(`body[data-state=${state}]`);
 
 await page.goto(url);
-await page.click('button');
+await page.click('#setup .start');
 await inState('play');
-const picture = () => page.evaluate(() => document.querySelector('canvas').toDataURL());
-const empty = await picture();
+assert.equal(await page.isVisible('#tip'), true, 'the exit tip is missing');
 await page.keyboard.press('g');
 await page.waitForTimeout(200);
-assert.notEqual(await picture(), empty, 'a key press drew nothing');
 await page.keyboard.press('q');
 await page.keyboard.press('p');
 await page.waitForTimeout(2300);

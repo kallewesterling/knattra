@@ -1,21 +1,63 @@
+@import '@fontsource/andika/400.css';
+@import '@fontsource/andika/700.css';
+
 * { box-sizing: border-box; }
-body { margin: 0; overflow: hidden; font: 20px/1.5 system-ui, sans-serif; color: #2b3a42; user-select: none; }
+:root { --ink: #2b3a42; --paper: #fffaf0; --line: #d9cfbb; --sun: #f8c93f; --soft: #5d6b72; }
+body { margin: 0; overflow: hidden; font: 17px/1.45 Andika, system-ui, sans-serif; color: var(--ink); user-select: none; }
 canvas { display: block; width: 100vw; height: 100vh; }
 
 #setup {
-  position: fixed; inset: 0; margin: auto; width: 26em; height: fit-content; padding: 2em;
-  text-align: center; background: #fffaf0; border-radius: 1.5em;
+  position: fixed; inset: 0; margin: auto; width: min(47rem, 94vw); height: fit-content; max-height: 96vh; overflow: auto;
+  padding: 1.5rem 2rem; background: var(--paper); border-radius: 1.75rem; display: grid; gap: 1rem;
 }
-#setup h1 { margin: 0 0 0.5em; }
-#setup button {
-  font: inherit; font-weight: 700; padding: 0.6em 2em; border: 0; border-radius: 2em;
-  background: #f6c445; color: inherit;
-}
+#setup > * { margin: 0; }
+h1, h2 { margin: 0; line-height: 1.1; font-size: 2.1rem; }
+h2 { font-size: 1.5rem; }
+fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; min-width: 0; }
+legend { padding: 0; margin-bottom: 0.35rem; font-weight: 700; }
+fieldset label { cursor: pointer; }
+fieldset input { position: absolute; opacity: 0; }
+fieldset span { display: block; padding: 0.35rem 0.8rem; border: 2px solid var(--line); border-radius: 0.9rem; }
+fieldset b { font-weight: 400; }
+fieldset input:checked + span { background: var(--sun); border-color: var(--sun); }
+.cards { display: grid; grid-template-columns: repeat(5, 1fr); }
+.cards span { height: 100%; padding: 0.6rem 0.8rem; }
+.cards b { display: block; font-weight: 700; font-size: 1.1rem; }
+small { display: block; font-size: 0.8rem; line-height: 1.3; }
+:focus-visible, fieldset input:focus-visible + span { outline: 3px solid #3f8fd0; outline-offset: 2px; }
+
+.pair { display: grid; grid-template-columns: 1fr 1.6fr; gap: 1rem; align-items: start; }
+.slider span { display: block; font-weight: 700; }
+.slider input { width: 70%; vertical-align: middle; accent-color: #e0a800; }
+.switches label { display: flex; gap: 0.5rem; align-items: baseline; }
+.switches input { accent-color: #e0a800; width: 1.05rem; height: 1.05rem; transform: translateY(0.15rem); }
+
+button { font: inherit; color: inherit; cursor: pointer; }
+.start { justify-self: center; font-weight: 700; font-size: 1.3rem; padding: 0.5rem 3rem; border: 0; border-radius: 2rem; background: var(--sun); }
+.start:hover { background: #ffd65c; }
+.start.recording { background: #e2503f; color: #fff; }
+.plain { background: none; border: 0; padding: 0.3rem 0.6rem; text-decoration: underline; text-underline-offset: 0.2em; }
+.plain:disabled { opacity: 0.4; cursor: default; }
+.links { display: flex; justify-content: center; gap: 1rem; flex-wrap: wrap; }
+.exits { text-align: center; color: var(--soft); }
+.notice { padding: 0.6rem 1rem; border-radius: 0.9rem; background: #fbdcd5; }
+
+.recorder { width: min(38rem, 92vw); border: 0; border-radius: 1.75rem; padding: 1.75rem 2rem; background: var(--paper); color: inherit; text-align: center; }
+.recorder::backdrop { background: rgb(43 58 66 / 0.45); }
+.recorder .line { font-size: 1.9rem; line-height: 1.25; margin: 0.6rem 0 1rem; min-height: 2.5em; display: grid; place-content: center; }
+.recorder .count { color: var(--soft); margin-bottom: 0; }
+.recorder .message { min-height: 1.5em; margin: 0.6rem 0; }
+
+/* For the adult: there when you look for it, nothing to a child. Lighter at night, against a dark sky. */
+#tip { position: fixed; top: 1rem; right: 1.25rem; text-align: right; font-size: 0.95rem; line-height: 1.35; color: #1d3a4d; opacity: 0.5; text-shadow: 0 0 5px #ffffff; }
+#tip small { font-size: 0.8rem; }
+[data-state='winddown'] #tip, [data-state='night'] #tip, [data-scene='speldosan'] #tip, [data-scene='havet'] #tip { color: #ffffff; opacity: 0.6; text-shadow: 0 0 4px #10204a, 0 0 4px #10204a; }
+[data-state='setup'] #tip { display: none; }
 
 /* Everything but Setup is locked: no panel, no pointer, no clicks. */
 body:not([data-state='setup']) { cursor: none; }
 body:not([data-state='setup']) * { pointer-events: none; }
-body:not([data-state='setup']) #setup { display: none; }
+body:not([data-state='setup']) :is(#setup, .recorder) { display: none; }
 
 /* Fills around the edge while Q and P are held. The time matches HOLD_MS. */
 @property --filled { syntax: '<percentage>'; inherits: false; initial-value: 0%; }

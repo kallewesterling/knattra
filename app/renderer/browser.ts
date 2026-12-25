@@ -1,5 +1,6 @@
 import type { AppState, Bridge } from '../shared/messages';
 import { ExitWatcher, HOLD_MS } from '../shared/exits';
+import { clean, WINDDOWN_MS } from '../shared/settings';
 import { isLocked, next, type StateEvent } from '../shared/state';
 
 /**
@@ -13,9 +14,17 @@ export function browserBridge(): Bridge {
   let onState = (_state: AppState): void => {};
   let onHold = (_holding: boolean): void => {};
 
+  const timeScale = Number(new URLSearchParams(location.search).get('speed')) || 1;
+  const stored = () => clean(JSON.parse(localStorage.getItem('settings') ?? 'null'));
+  let clock: number | undefined;
+
   const enter = (newState: AppState): void => {
     state = newState;
     onState(state);
+    clearTimeout(clock);
+    const { minutes } = stored();
+    if (state === 'play' && minutes) clock = setTimeout(() => advance('sunset'), (minutes * 60_000) / timeScale);
+    if (state === 'winddown') clock = setTimeout(() => advance('asleep'), WINDDOWN_MS / timeScale);
     // Fullscreen can be refused, for instance on a phone. The preview works without it.
     if (isLocked(state)) document.documentElement.requestFullscreen?.().catch(() => {});
     else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -54,6 +63,15 @@ export function browserBridge(): Bridge {
   return {
     onState: (listener) => (onState = listener),
     onHold: (listener) => (onHold = listener),
+    onLock: (listener) => listener('missing'),
+    ready: () => onState(state),
     start: () => advance('start'),
+    quit: () => enter('setup'),
+    load: async () => stored(),
+    save: (settings) => localStorage.setItem('settings', JSON.stringify(settings)),
+    clip: async () => null,
+    recorded: async () => [],
+    record: async () => {},
+    timeScale,
   };
 }

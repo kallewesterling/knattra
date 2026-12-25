@@ -1,11 +1,14 @@
 # Knattra
 
 Start with the newest entry in the devlog, then the dossier and the spec. They are in
-`~/vaults/Longhi-Westerling/CLAUDETE/knattra/`. Add a devlog entry for each session, and change the
+`CLAUDETE/knattra/` in the Longhi-Westerling vault (`~/vaults/` on herdr, `~/Documents/` on the laptop). Add a devlog entry for each session, and change the
 spec when the design changes.
 
 - The GitHub repository, `kallewesterling/knattra`, is private. Do not make it public unless Kalle asks.
-- The app is not safe for a child until `knattra-lock` exists and `docs/LEAKS.md` is filled in.
+- The app is safe for a child only on a system whose table in `docs/LEAKS.md` is filled in.
+- After any change to `lock/` or `app/main/lock.ts`, run `npm run leaks` on the laptop. It takes over
+  the screen, so say so first.
+- ElevenLabs costs credits: `tools/make-audio.mts` skips files that exist, and has `--dry-run`.
 - Never cancel key events in Electron's main process: Chromium then drops the key-ups, and tapping
   Q and later P can unlock the app. The page cancels them.
 - After any change to keys, state or the ways out, run `npm test`, `npm run typecheck` and

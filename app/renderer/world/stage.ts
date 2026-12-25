@@ -1,0 +1,129 @@
+import * as THREE from 'three';
+import { clamp01, dice, ease } from './kit';
+
+/** One moment of light. The session moves slowly from one to the next. */
+interface Light { top: string; bottom: string; sun: string; sunPower: number; fill: number; angle: number }
+const DAY: Light[] = [
+  { top: '#8ccdf0', bottom: '#fbe6c8', sun: '#ffe0b0', sunPower: 2.0, fill: 2.1, angle: 0.25 }, // 0 morning
+  { top: '#79c8f2', bottom: '#d8f0f7', sun: '#fff3dc', sunPower: 2.5, fill: 2.3, angle: 0.42 }, // 1 day
+  { top: '#7fb4dd', bottom: '#ffd9a0', sun: '#ffc87a', sunPower: 2.3, fill: 1.9, angle: 0.7 }, // 2 golden
+  { top: '#4a5b99', bottom: '#f0a987', sun: '#ff9f6b', sunPower: 1.1, fill: 1.4, angle: 0.9 }, // 3 dusk
+  { top: '#1d2550', bottom: '#41518a', sun: '#a9bbf0', sunPower: 0.75, fill: 0.75, angle: 0.35 }, // 4 night
+];
+const SEA: Light[] = [
+  { top: '#5cc0dc', bottom: '#1f7fae', sun: '#e9fbff', sunPower: 1.9, fill: 1.7, angle: 0.4 },
+  { top: '#62c8e2', bottom: '#2388b8', sun: '#f2fdff', sunPower: 2.2, fill: 1.9, angle: 0.45 },
+  { top: '#5fb4c8', bottom: '#2a7a9e', sun: '#ffe2b0', sunPower: 1.8, fill: 1.6, angle: 0.6 },
+  { top: '#3a6f9e', bottom: '#1f4f7c', sun: '#c8b8d8', sunPower: 1.0, fill: 1.2, angle: 0.7 },
+  { top: '#17305c', bottom: '#10233f', sun: '#9fc0f0', sunPower: 0.6, fill: 0.8, angle: 0.4 },
+];
+
+export class Stage {
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
+  private renderer: THREE.WebGLRenderer;
+  private sky: THREE.ShaderMaterial;
+  private sun = new THREE.DirectionalLight('#ffffff', 2);
+  private fill = new THREE.HemisphereLight('#ffffff', '#c4cba4', 1.5);
+  private stars: THREE.Points;
+  private starSizes: Float32Array;
+  private base: Float32Array;
+  private lights = DAY;
+  private time = 1;
+  private calm = false;
+  private frame = 0;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.setScalar(2048);
+    this.sun.shadow.radius = 5;
+    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.normalBias = 0.03;
+    Object.assign(this.sun.shadow.camera, { left: -14, right: 14, top: 12, bottom: -12, near: 1, far: 60 });
+    this.sky = new THREE.ShaderMaterial({
+      uniforms: { top: { value: new THREE.Color() }, bottom: { value: new THREE.Color() } },
+      vertexShader: 'varying vec2 p; void main() { p = position.xy; gl_Position = vec4(position.xy, 1.0, 1.0); }',
+      fragmentShader: `uniform vec3 top; uniform vec3 bottom; varying vec2 p;
+        void main() { gl_FragColor = vec4(mix(bottom, top, smoothstep(-0.7, 0.95, p.y)), 1.0);
+        #include <colorspace_fragment>
+        }`,
+      depthTest: false, depthWrite: false,
+    });
+    const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.sky);
+    backdrop.frustumCulled = false;
+    backdrop.renderOrder = -10;
+
+    const roll = dice(77), count = 90;
+    this.base = Float32Array.from({ length: count }, () => roll(2.5, 6));
+    this.starSizes = this.base.slice();
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(
+      Float32Array.from({ length: count * 3 }, (_, i) => [roll(-34, 34), roll(1, 24), -45][i % 3]!), 3));
+    geometry.setAttribute('size', new THREE.BufferAttribute(this.starSizes, 1));
+    this.stars = new THREE.Points(geometry, new THREE.ShaderMaterial({
+      uniforms: { shown: { value: 0 } }, transparent: true, depthWrite: false,
+      vertexShader: 'attribute float size; void main() { gl_PointSize = size; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform float shown; void main() { float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(1.0, 0.96, 0.82, shown * smoothstep(0.5, 0.2, d)); }',
+    }));
+    this.scene.add(backdrop, this.stars, this.sun, this.sun.target, this.fill);
+    this.camera.position.set(0, 6.4, 18.5);
+    this.camera.lookAt(0, 1.75, 0);
+    addEventListener('resize', () => this.resize());
+    this.resize();
+    this.light(1);
+  }
+
+  setCalm(calm: boolean): void {
+    this.calm = calm;
+    this.renderer.shadowMap.enabled = !calm;
+    this.sun.castShadow = !calm;
+    this.resize();
+  }
+  setUnderWater(sea: boolean): void {
+    this.lights = sea ? SEA : DAY;
+    this.fill.groundColor.set(sea ? '#9cc9d4' : '#c4cba4');
+    this.light(this.time);
+  }
+
+  /** `time` runs 0 morning, 1 day, 2 golden, 3 dusk, 4 night. */
+  light(time: number): void {
+    this.time = Math.min(3.999, Math.max(0, time));
+    const i = Math.floor(this.time), f = this.time - i;
+    const a = this.lights[i]!, b = this.lights[i + 1]!;
+    const mix = (x: string, y: string, into: THREE.Color): THREE.Color => into.set(x).lerp(new THREE.Color(y), f);
+    mix(a.top, b.top, this.sky.uniforms.top!.value);
+    mix(a.bottom, b.bottom, this.sky.uniforms.bottom!.value);
+    mix(a.sun, b.sun, this.sun.color);
+    this.sun.intensity = a.sunPower + (b.sunPower - a.sunPower) * f;
+    this.fill.intensity = a.fill + (b.fill - a.fill) * f;
+    const angle = (a.angle + (b.angle - a.angle) * f) * Math.PI;
+    this.sun.position.set(-Math.cos(angle) * 16 - 3, 9 + Math.sin(angle) * 9, 13);
+    (this.stars.material as THREE.ShaderMaterial).uniforms.shown!.value = clamp01((time - 3) * 1.4);
+  }
+  /** One star grows and settles. */
+  twinkle(x: number): void {
+    const i = Math.floor(clamp01(x) * 0.999 * this.starSizes.length);
+    this.starSizes[i] = 17;
+  }
+
+  render(dt: number): void {
+    this.frame++;
+    if (this.calm && this.frame % 2) return;
+    for (let i = 0; i < this.base.length; i++) this.starSizes[i] = ease(this.starSizes[i]!, this.base[i]!, 1.2, dt);
+    this.stars.geometry.attributes.size!.needsUpdate = true;
+    this.renderer.shadowMap.needsUpdate = this.frame % 2 === 1;
+    this.renderer.render(this.scene, this.camera);
+  }
+  resize(): void {
+    this.renderer.setPixelRatio(this.calm ? 1 : Math.min(devicePixelRatio, 1.5));
+    this.renderer.setSize(innerWidth, innerHeight, false);
+    this.camera.aspect = innerWidth / innerHeight;
+    // Keep the same width of world in view on a narrower screen.
+    this.camera.fov = 36 * Math.max(1, 1.6 / this.camera.aspect);
+    this.camera.updateProjectionMatrix();
+  }
+}

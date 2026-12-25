@@ -1,15 +1,23 @@
 // Drives the real app: the lock, both ways out, and a storm of random keys (spec §11).
+// It runs without the desktop lock and in a profile of its own, so it changes nothing outside the app.
 // KNATTRA_ELECTRON_ARGS adds switches, e.g. --ozone-platform=headless on a machine with no screen.
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { _electron } from 'playwright-core';
 
 const EVENTS = 100_000;
 const extra = process.env.KNATTRA_ELECTRON_ARGS?.split(' ') ?? [];
-const launch = async () => {
-  const app = await _electron.launch({ args: [...extra, '.'] });
+const profile = mkdtempSync(join(homedir(), '.cache/knattra-test-'));
+// KNATTRA_SCENE picks the scene: hagen, havet, vagen, speldosan or ord.
+writeFileSync(join(profile, 'settings.json'), JSON.stringify({ scene: process.env.KNATTRA_SCENE ?? 'hagen' }));
+process.on('exit', () => rmSync(profile, { recursive: true, force: true }));
+const launch = async (...more) => {
+  const app = await _electron.launch({ args: [...extra, ...more, `--user-data-dir=${profile}`, '.'], env: { ...process.env, KNATTRA_NO_LOCK: '1' } });
   const page = await app.firstWindow();
   page.setDefaultTimeout(5000);
-  await page.waitForLoadState();
+  await page.waitForSelector('[data-ready]');
   return { app, page };
 };
 const inState = (page, state) => page.waitForSelector(`body[data-state=${state}]`, { timeout: 5000 });
@@ -43,7 +51,7 @@ async function hold() {
   await send(app, 'keyDown', 'A');
   await send(app, 'keyUp', 'A');
   assert.deepEqual(await keysSeen(1), [['KeyA', false]]); // Setup leaves keys alone
-  await page.click('button');
+  await page.click('#setup .start');
   await inState(page, 'play');
 
   await send(app, 'keyDown', 'Q', 'P');
@@ -75,7 +83,7 @@ async function hold() {
 
 async function hung() {
   const { app, page } = await launch();
-  await page.click('button');
+  await page.click('#setup .start');
   await inState(page, 'play');
   page.evaluate(() => { for (;;); }).catch(() => {});
   await new Promise((done) => setTimeout(done, 500));
@@ -86,16 +94,57 @@ async function hung() {
 
 async function sigterm() {
   const { app, page } = await launch();
-  await page.click('button');
+  await page.click('#setup .start');
   await inState(page, 'play');
   const closed = closes(app);
   app.process().kill('SIGTERM');
   assert.ok(await closed, 'SIGTERM did not end a locked app');
 }
 
+async function crash() {
+  const { app, page } = await launch();
+  assert.equal(await page.isVisible('.notice'), true, 'no warning that the lock is missing');
+  await page.click('#setup .start');
+  await inState(page, 'play');
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.forcefullyCrashRenderer());
+  // Playwright loses a crashed page, so ask the main process about the new one.
+  const state = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents
+    .executeJavaScript('document.body.dataset.ready && document.body.dataset.state').catch(() => null)).catch(() => null);
+  let now = null;
+  for (let i = 0; i < 40 && now !== 'play'; i++) {
+    await new Promise((done) => setTimeout(done, 250));
+    now = await state();
+  }
+  assert.equal(now, 'play', 'the page did not come back locked after a crash');
+  const closed = closes(app);
+  await typeWord(app);
+  assert.ok(await closed, 'the exit word did not quit after a crash');
+}
+
+/** A parent's recording replaces the built-in voice, and can be taken away again. Uses a pretend microphone. */
+async function record() {
+  const { app, page } = await launch('--use-fake-device-for-media-stream');
+  const recorded = () => page.evaluate(() => window.knattra.recorded());
+  const length = (id) => page.evaluate(async (id) => (await window.knattra.clip(id))?.byteLength ?? 0, id);
+  await page.click('text=Spela in egna röster');
+  const builtIn = await length('say-tupp');
+  await page.click('.recorder .start');
+  await page.waitForSelector('.recorder .recording');
+  await page.waitForTimeout(1200);
+  await page.click('.recorder .start');
+  await page.waitForSelector('text=Sparad.');
+  assert.deepEqual(await recorded(), ['say-tupp']);
+  assert.notEqual(await length('say-tupp'), builtIn, 'the recording is not used');
+  await page.click('text=Ta bort min');
+  await page.waitForSelector('text=Borttagen.');
+  assert.deepEqual(await recorded(), []);
+  assert.equal(await length('say-tupp'), builtIn, 'the built-in voice did not come back');
+  await app.close();
+}
+
 async function storm() {
   const { app, page } = await launch();
-  await page.click('button');
+  await page.click('#setup .start');
   await inState(page, 'play');
   await page.evaluate(() => {
     window.sameLoad = true;
@@ -148,7 +197,7 @@ async function storm() {
   assert.ok(await closed, 'the exit word did not quit after the storm');
 }
 
-const checks = { hold, hung, sigterm, storm };
+const checks = { hold, hung, sigterm, crash, record, storm };
 const names = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks);
 for (const name of names) {
   await checks[name]();

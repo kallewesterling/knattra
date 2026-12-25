@@ -3,9 +3,9 @@
 A fullscreen toy for a one- to three-year-old sitting at a laptop with an adult. Every key press
 makes one gentle thing happen, and no key press should reach the rest of the computer.
 
-**Status:** M0 done, M1 in progress. The app window, the keyboard model and both ways out work.
-**The system lock (`knattra-lock`) does not exist yet, so desktop shortcuts still work.** Do not
-hand the laptop to a child yet.
+**Status:** M1 to M5 are built. On Hyprland the lock works and has been tested with real key events
+([docs/LEAKS.md](docs/LEAKS.md)). On other systems nothing holds back the desktop's own shortcuts, and
+the start panel says so. No child has tried it yet.
 
 ## Run
 
@@ -17,7 +17,25 @@ npm start
 ```
 
 - **Lock and unlock:** hold Q and P for two seconds.
-- **Quit:** type `vuxen`.
+- **Quit:** type `vuxen`. Both are shown faintly in the top right corner during play.
+- **Emergency** (Hyprland, if the app hangs): hold Ctrl, Alt, Shift and Escape for three seconds.
+
+If the desktop is ever left locked, run `lock/hyprland/knattra-lock restore`. The app also does this
+each time it starts.
+
+## Play
+
+| Scene | A key press |
+|---|---|
+| **Hagen** | One of eight farm animals hops and makes its sound |
+| **Havet** | One of eight sea animals |
+| **Vägen** | A car, bus, train, boat, plane... |
+| **Speldosan** | A bell rings. Space plays a whole tune, one note a press |
+| **Ord** | A picture, its letter and its Swedish word |
+
+Summer, autumn or winter. The sun sets after 5, 10, 15 or 20 minutes, or never. The start panel has a
+page for recording your own voice over the built-in one. Settings and recordings are kept in
+`~/.config/knattra/`.
 
 ## Preview in a browser
 
@@ -37,16 +55,28 @@ npm run typecheck
 npm run storm      # drives the real app: both ways out, a hung page, 100,000 random keys
 ```
 
-`npm run storm` takes check names (`hold`, `hung`, `sigterm`, `storm`). With no screen, set
+`npm run storm` takes check names (`hold`, `hung`, `sigterm`, `crash`, `record`, `storm`), and
+`KNATTRA_SCENE` picks the scene. It runs without the desktop lock. With no screen, set
 `KNATTRA_ELECTRON_ARGS="--ozone-platform=headless --ozone-override-screen-size=1536,960"`.
-It sends keys into the app's own window, so it says nothing about desktop shortcuts. Those are
-tested by hand and recorded in [docs/LEAKS.md](docs/LEAKS.md).
+
+```
+npm run leaks      # Hyprland: takes over the screen for about 90 seconds
+```
+
+This one uses the real lock and a virtual keyboard in the kernel. It presses every shortcut the
+desktop has, then ends the lock in every way there is. Run it after each system upgrade.
+
+`node tests/flash.mjs URL CHROMIUM` looks for flashing, and `node tests/browser.mjs URL CHROMIUM`
+checks the preview. `KNATTRA_TIME_SCALE=30 npm start` runs a five-minute session in ten seconds.
 
 ## Layout
 
 - `app/main/` — the Electron window; it watches for the ways out, so they work even if the page hangs
-- `app/renderer/` — the page: keyboard model, sound, and a placeholder scene until Hagen (M2)
-- `app/shared/` — the state machine and the two ways out, used by Electron and the browser preview
+- `app/renderer/` — the page: `core/` keys and sound, `world/` models and light, `scenes/`, `setup/`
+  (`npm run models` shows every model on one page)
+- `app/assets/audio/` — voice and animal sounds, made once by `tools/make-audio.mts` with ElevenLabs
+- `lock/hyprland/knattra-lock` — keeps the desktop away from the keyboard and touchpad
+- `app/shared/` — the state machine, the two ways out, settings, words and voice lines, used by Electron and the browser preview
 - `tests/`, `docs/`
 
 The spec, dossier and devlog are in the Longhi-Westerling vault under `CLAUDETE/knattra/`.

@@ -1,10 +1,17 @@
+import type { SceneName, Season } from '../shared/content';
 import type { AppState, Bridge } from '../shared/messages';
+import { WINDDOWN_MS } from '../shared/settings';
+import { isLocked } from '../shared/state';
 import { browserBridge } from './browser';
 import { AudioEngine } from './core/audio';
 import { KeyboardModel, type KeyEvent } from './core/keyboard';
-
-// Placeholder scene for milestone M1: each key drops a ball at its own place and rings a note.
-// Hagen replaces it in M2.
+import { Friends } from './scenes/friends';
+import { Ord } from './scenes/ord';
+import { QUIET_MS, type Scene } from './scenes/scene';
+import { Speldosan } from './scenes/speldosan';
+import { Setup } from './setup/setup';
+import { clamp01, smooth } from './world/kit';
+import { Stage } from './world/stage';
 
 declare global {
   interface Window {
@@ -13,75 +20,72 @@ declare global {
   }
 }
 
-interface Ball {
-  x: number;
-  y: number;
-  speed: number;
-  radius: number;
-  color: string;
-  age: number;
-}
-
-const COLORS = ['#e4572e', '#f28f3b', '#f6c445', '#e86a92', '#c8553d'];
-const MAX_BALLS = 8;
-const LIFE_S = 3;
-
+const SUNRISE_S = 6;
 const bridge = window.knattra ?? browserBridge();
-const canvas = document.querySelector('canvas')!;
-const g = canvas.getContext('2d')!;
+const stage = new Stage(document.querySelector('canvas')!);
+const audio = new AudioEngine(bridge.clip);
 const keyboard = new KeyboardModel();
-const audio = new AudioEngine();
+const settings = await bridge.load();
+await document.fonts.load('700 40px Andika', 'AÅÄÖ');
+
 let state: AppState = 'setup';
-let balls: Ball[] = [];
+let stateSince = performance.now();
+let scene: Scene;
+let shown = '';
+let quietTimer: number | undefined;
 let last = performance.now();
 
-function resize(): void {
-  canvas.width = innerWidth * devicePixelRatio;
-  canvas.height = innerHeight * devicePixelRatio;
+function makeScene(name: SceneName): Scene {
+  const world = { audio, settings };
+  if (name === 'speldosan') return new Speldosan(world);
+  if (name === 'ord') return new Ord(world);
+  return new Friends(name, world);
+}
+/** A new session always starts from a fresh scene; in Setup it is rebuilt when a choice changes. */
+function openScene(fresh = false): void {
+  const key = `${settings.scene} ${settings.season satisfies Season}`;
+  if (!fresh && key === shown) return;
+  if (scene) stage.scene.remove(scene.root);
+  scene = makeScene(settings.scene);
+  shown = key;
+  document.body.dataset.scene = settings.scene;
+  stage.setUnderWater(scene.underWater ?? false);
+  stage.scene.add(scene.root);
+  void audio.prepare(scene.clips);
+}
+
+/** 0 before the wind-down, 1 when it is over. */
+function sleepiness(now: number): number {
+  if (state === 'night') return 1;
+  return state === 'winddown' ? clamp01(((now - stateSince) * bridge.timeScale) / WINDDOWN_MS) : 0;
+}
+/** Morning, day, golden light in the last tenth, dusk and night (spec §6.5). */
+function timeOfDay(now: number): number {
+  const age = (now - stateSince) / 1000;
+  if (state === 'setup') return scene.daylight;
+  if (state !== 'play') return Math.max(scene.daylight, 2) + (4 - Math.max(scene.daylight, 2)) * smooth(sleepiness(now));
+  const rising = Math.max(0, scene.daylight - 1 + smooth(clamp01(age / SUNRISE_S)));
+  if (!settings.minutes) return rising;
+  const golden = clamp01(((age * bridge.timeScale) / (settings.minutes * 60) - 0.9) / 0.1);
+  return Math.max(rising, scene.daylight + (Math.max(2, scene.daylight) - scene.daylight) * golden);
 }
 
 function respond(event: KeyEvent): void {
-  const quiet = event.kind === 'quiet';
-  if (quiet) audio.tick();
-  else audio.chime(event.x);
-  balls.push({
-    x: event.x,
-    y: 0.12 + event.row * 0.1,
-    speed: 0,
-    radius: quiet ? 0.012 : event.kind === 'big' ? 0.14 : 0.08,
-    color: quiet ? '#fff6d8' : COLORS[Math.floor(event.x * COLORS.length)]!,
-    age: 0,
-  });
-  balls = balls.slice(-MAX_BALLS);
+  if (state === 'night') return stage.twinkle(event.x);
+  const sleepy = sleepiness(performance.now());
+  scene.press(event, sleepy);
+  clearTimeout(quietTimer);
+  quietTimer = setTimeout(() => isLocked(state) && state !== 'night' && scene.quiet(sleepy), QUIET_MS);
 }
 
 function draw(now: number): void {
+  requestAnimationFrame(draw);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  const { width: w, height: h } = canvas;
-  g.globalAlpha = 1;
-  g.fillStyle = '#a9d8ec';
-  g.fillRect(0, 0, w, h);
-  g.fillStyle = '#7dbb5e';
-  g.fillRect(0, h * 0.85, w, h * 0.15);
-
-  for (const ball of balls) {
-    ball.age += dt;
-    ball.speed += 1.6 * dt;
-    ball.y += ball.speed * dt;
-    const floor = 0.9 - ball.radius;
-    if (ball.y > floor) {
-      ball.y = floor;
-      ball.speed = ball.speed > 0.15 ? -0.55 * ball.speed : 0;
-    }
-    g.globalAlpha = Math.max(0, Math.min(1, LIFE_S - ball.age));
-    g.fillStyle = ball.color;
-    g.beginPath();
-    g.arc(ball.x * w, ball.y * h, ball.radius * h, 0, Math.PI * 2);
-    g.fill();
-  }
-  balls = balls.filter((ball) => ball.age < LIFE_S);
-  requestAnimationFrame(draw);
+  const sleepy = sleepiness(now);
+  scene.update(dt, sleepy);
+  stage.light(timeOfDay(now));
+  stage.render(dt);
 }
 
 // While locked, every key is cancelled so that Chromium does nothing with it.
@@ -98,16 +102,27 @@ for (const type of ['keydown', 'keyup'] as const) {
     { capture: true },
   );
 }
+for (const type of ['contextmenu', 'wheel', 'dragstart'] as const) {
+  addEventListener(type, (event) => (state === 'setup' && type === 'wheel') || event.preventDefault(), { passive: false });
+}
+
+const setup = new Setup(bridge, audio, settings, () => {
+  stage.setCalm(settings.calm);
+  openScene();
+});
+stage.setCalm(settings.calm);
+openScene();
+
 bridge.onState((newState) => {
+  if (newState === 'play' && state !== 'play') openScene(true);
+  if (newState === 'setup') audio.hush();
   state = newState;
+  stateSince = performance.now();
   document.body.dataset.state = state;
+  audio.loudness(state === 'winddown' ? 0.6 : 1);
 });
 bridge.onHold((holding) => document.body.classList.toggle('holding', holding));
-document.querySelector('button')!.addEventListener('click', () => {
-  audio.resume(); // browsers allow sound only after a click
-  bridge.start();
-});
-addEventListener('contextmenu', (event) => event.preventDefault());
-addEventListener('resize', resize);
-resize();
+bridge.onLock((status) => setup.lock(status));
+bridge.ready();
+document.body.dataset.ready = 'yes';
 requestAnimationFrame(draw);

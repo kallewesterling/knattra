@@ -2,21 +2,28 @@
   "name": "knattra",
   "version": "0.0.1",
   "private": true,
-  "engines": { "node": ">=22.12" },
+  "engines": {
+    "node": ">=22.12"
+  },
   "description": "A fullscreen keyboard toy for a one- to three-year-old and the adult beside them",
   "author": "Kalle Westerling",
   "main": "dist/main/main.js",
   "scripts": {
     "build": "tsc -p app/main && vite build",
     "start": "npm run build && electron .",
+    "models": "vite app/renderer",
     "preview": "vite build && vite preview",
     "typecheck": "tsc -p app/main --noEmit && tsc -p tsconfig.json",
     "test": "vitest run",
-    "storm": "npm run build && node tests/storm.mjs"
+    "storm": "npm run build && node tests/storm.mjs",
+    "leaks": "npm run build && python3 tests/leaks.py"
   },
   "devDependencies": {
+    "@fontsource/andika": "^5.3.1",
+    "@types/three": "^0.188.0",
     "electron": "^45.8.2",
     "playwright-core": "^1.66.1",
+    "three": "^0.188.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"

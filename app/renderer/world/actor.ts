@@ -1,0 +1,155 @@
+import * as THREE from 'three';
+import { clamp01, ease, smooth } from './kit';
+import { openEye, openMouth, type Rig } from './rig';
+
+export type Style = 'walk' | 'float' | 'drive';
+const HOP_S = 0.55;
+
+/** Brings a rig to life: it breathes and blinks by itself, and hops, speaks, walks and sleeps on request. */
+export class Actor {
+  readonly home = new THREE.Vector3();
+  facing = 0;
+  private t = Math.random() * 10;
+  private hopAt = -1;
+  private hopHeight = 0.9;
+  private talking = 0;
+  private wave = 0;
+  private spin = 0;
+  private sleepiness = 0;
+  private sleepGoal = 0;
+  private path: { to: THREE.Vector3; speed: number } | null = null;
+  private stride = 0;
+  private eating = 0;
+  private eyesOpen = 1;
+  private rest: { flaps: number[]; legs: THREE.Euler[]; bodyY: number };
+
+  constructor(readonly rig: Rig, readonly style: Style = 'walk', readonly size = 1) {
+    rig.root.scale.setScalar(size);
+    rig.body.rotation.order = 'YXZ';
+    this.rest = { flaps: rig.flaps.map((f) => f.rotation.z), legs: rig.legs.map((l) => l.rotation.clone()), bodyY: rig.body.position.y };
+  }
+
+  at(x: number, y: number, z: number, facing = 0): this {
+    this.home.set(x, y, z);
+    this.rig.root.position.copy(this.home);
+    this.facing = facing;
+    this.rig.root.rotation.y = facing;
+    return this;
+  }
+  get asleep(): boolean {
+    return this.sleepGoal > 0;
+  }
+  get busy(): boolean {
+    return this.hopAt >= 0 || this.talking > 0 || this.eating > 0;
+  }
+
+  hop(height = 0.9): void {
+    // A hop in progress is not restarted, or a mashed key would freeze it at its first frame.
+    if (this.hopAt < 0) [this.hopAt, this.hopHeight] = [0, height];
+    this.wave = 1;
+    this.spin = 1;
+  }
+  speak(seconds: number): void {
+    this.talking = Math.max(this.talking, seconds);
+  }
+  eat(): void {
+    this.eating = 1.8;
+  }
+  sleep(yes = true): void {
+    this.sleepGoal = yes ? 1 : 0;
+  }
+  walkTo(to: THREE.Vector3, speed: number): void {
+    this.path = { to: to.clone(), speed };
+  }
+  get walking(): boolean {
+    return this.path !== null;
+  }
+
+  update(dt: number): void {
+    const { rig, style } = this;
+    this.t += dt;
+    const awake = 1 - this.sleepiness;
+    this.sleepiness = ease(this.sleepiness, this.sleepGoal, 1.1, dt);
+    this.talking = Math.max(0, this.talking - dt);
+    this.eating = Math.max(0, this.eating - dt);
+    this.wave = ease(this.wave, 0, 1.6, dt);
+    this.spin = ease(this.spin, 0, 0.9, dt);
+
+    let turn = this.facing;
+    if (this.path) {
+      const p = rig.root.position, { to, speed } = this.path;
+      const dx = to.x - p.x, dz = to.z - p.z, far = Math.hypot(dx, dz);
+      if (far < 0.06) this.path = null;
+      else {
+        const step = Math.min(far, speed * dt);
+        p.x += (dx / far) * step;
+        p.z += (dz / far) * step;
+        turn = Math.atan2(dx, dz);
+        this.stride += dt * speed * 3.4;
+      }
+    }
+    if (this.busy && !this.path) turn = this.facing * 0.25; // look at the child
+    const gap = Math.atan2(Math.sin(turn - rig.root.rotation.y), Math.cos(turn - rig.root.rotation.y));
+    rig.root.rotation.y += gap * (1 - Math.exp(-6 * dt));
+
+    // Breathing, then a hop: crouch, stretch on the way up, squash on landing.
+    const breath = Math.sin(this.t * (1.5 + awake * 0.5)) * (0.012 + this.sleepiness * 0.014);
+    let lift = 0, stretch = breath;
+    if (this.hopAt >= 0) {
+      this.hopAt += dt / HOP_S;
+      const h = this.hopAt;
+      if (h >= 1.25) this.hopAt = -1;
+      else if (h < 0.18) stretch -= 0.14 * Math.sin((h / 0.18) * Math.PI * 0.5);
+      else if (h < 1) {
+        const u = (h - 0.18) / 0.82;
+        lift = 4 * u * (1 - u) * this.hopHeight;
+        stretch += 0.13 * Math.cos(u * Math.PI) ** 2 - 0.02;
+      } else stretch -= 0.12 * Math.sin(((h - 1) / 0.25) * Math.PI);
+    }
+    const floating = style === 'float' ? Math.sin(this.t * 1.1) * 0.11 * awake : 0;
+    const rattle = style === 'drive' && this.talking > 0 ? Math.sin(this.t * 38) * 0.014 : 0;
+    const lying = this.sleepiness * (rig.legs.length === 4 ? Math.max(0, -this.legLength() * 0.72) : 0);
+    rig.body.position.y = this.rest.bodyY + lift + floating + rattle - lying +
+      (this.path && style === 'walk' ? Math.abs(Math.sin(this.stride)) * 0.07 : 0);
+    rig.body.scale.set(1 - stretch * 0.5, 1 + stretch, 1 - stretch * 0.5);
+    rig.body.rotation.z = style === 'float' ? Math.sin(this.t * 0.8) * 0.035 : 0;
+
+    // Legs: walk, or fold away for sleep.
+    rig.legs.forEach((leg, i) => {
+      const rest = this.rest.legs[i]!;
+      const swing = this.path ? Math.sin(this.stride + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.55 : 0;
+      if (style === 'float') leg.rotation.z = rest.z + Math.sin(this.t * (1.4 + this.wave * 4) + i * 0.9) * (0.1 + this.wave * 0.16);
+      else {
+        leg.rotation.x = ease(leg.rotation.x, rest.x + swing, 14, dt);
+        if (rig.legs.length === 4) leg.scale.y = 1 - this.sleepiness * 0.72;
+      }
+    });
+    const flick = Math.max(0, Math.sin(this.t * 0.73) - 0.985) * 18;
+    rig.flaps.forEach((flap, i) => {
+      const side = i % 2 ? 1 : -1;
+      const beat = Math.sin(this.t * 13) * this.wave * 0.32 + (i === 0 ? flick * 0.3 : 0);
+      const drift = style === 'float' ? Math.sin(this.t * 1.7) * 0.12 : 0;
+      flap.rotation.z = this.rest.flaps[i]! + side * (beat + drift + this.wave * 0.16);
+    });
+    rig.tail.rotation[style === 'float' ? 'y' : 'z'] = Math.sin(this.t * (2 + this.wave * 9)) * (0.13 + this.wave * 0.32) * awake;
+
+    // A moving wheel turns forward: the car faces right, so that is clockwise.
+    for (const wheel of rig.wheels) wheel.rotateZ(-dt * this.spin * 12);
+
+    // Eyes close now and then, and for the night.
+    const blink = (this.t * 0.31) % 1 < 0.035 ? 1 : 0;
+    this.eyesOpen = ease(this.eyesOpen, 1 - Math.max(blink, smooth(this.sleepiness * 2)), 24, dt);
+    for (const eye of rig.eyes) openEye(eye, this.eyesOpen);
+    const open = this.talking > 0 ? 0.55 + 0.45 * Math.abs(Math.sin(this.t * 7)) : this.eating > 0 ? Math.abs(Math.sin(this.t * 9)) * 0.7 : 0;
+    openMouth(rig.mouth, open * clamp01(awake * 1.5));
+    if (rig.head !== rig.body) {
+      const look = this.eating > 0 ? 0.55 : this.talking > 0 ? -0.2 : Math.sin(this.t * 0.41) * 0.05 + this.sleepiness * 0.4;
+      rig.head.rotation.x = ease(rig.head.rotation.x, look, 7, dt);
+      rig.head.rotation.y = Math.sin(this.t * 0.29) * 0.16 * awake;
+    }
+  }
+  private legLength(): number {
+    const leg = this.rig.legs[0]!;
+    return -Math.abs(leg.position.y);
+  }
+}

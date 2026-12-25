@@ -1,10 +1,19 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { AppState, Bridge } from '../shared/messages';
+import type { AppState, Bridge, LockStatus } from '../shared/messages';
 
 const bridge: Bridge = {
   onState: (listener) => void ipcRenderer.on('state', (_e, state: AppState) => listener(state)),
   onHold: (listener) => void ipcRenderer.on('hold', (_e, holding: boolean) => listener(holding)),
+  onLock: (listener) => void ipcRenderer.on('lock', (_e, status: LockStatus) => listener(status)),
+  ready: () => ipcRenderer.send('ready'),
   start: () => ipcRenderer.send('start'),
+  quit: () => ipcRenderer.send('quit'),
+  load: () => ipcRenderer.invoke('load'),
+  save: (settings) => ipcRenderer.send('save', settings),
+  clip: (id) => ipcRenderer.invoke('clip', id),
+  recorded: () => ipcRenderer.invoke('recorded'),
+  record: (id, sound) => ipcRenderer.invoke('record', id, sound),
+  timeScale: Number(process.argv.find((arg) => arg.startsWith('--time-scale='))?.slice(13) ?? 1),
 };
 
 contextBridge.exposeInMainWorld('knattra', bridge);
