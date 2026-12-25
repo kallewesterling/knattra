@@ -107,7 +107,7 @@ class App:
     def toggle(self): keyboard.press(CODES['Q'], CODES['P'], held=2.2)
     def word(self):
         for key in 'VUXEN': keyboard.press(CODES[key], held=0.04); time.sleep(0.04)
-    def gone(self, seconds=6):
+    def gone(self, seconds=10):
         try: self.process.wait(seconds); return True
         except subprocess.TimeoutExpired: return False
     def end(self):

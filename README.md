@@ -17,7 +17,8 @@ npm start
 ```
 
 - **Lock and unlock:** hold Q and P for two seconds.
-- **Quit:** type `vuxen`. Both are shown faintly in the top right corner during play.
+- **Quit:** type `vuxen`. The sun sets, everyone falls asleep, and the app closes after seven seconds.
+  Type it again to close at once. Both are shown faintly in the top right corner during play.
 - **Emergency** (Hyprland, if the app hangs): hold Ctrl, Alt, Shift and Escape for three seconds.
 
 If the desktop is ever left locked, run `lock/hyprland/knattra-lock restore`. The app also does this

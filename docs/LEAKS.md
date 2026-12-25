@@ -30,12 +30,12 @@ Shortcuts, keymap, layout, volume, mute, pointer and notifications were as befor
 
 | After | Restored in |
 |---|---|
-| Exit word | 0.3 s |
+| Exit word | 7.1 s, of which the goodnight is 7 |
 | Two-key hold | 0.1 s |
 | App crash (SIGSEGV) | 1.6 s |
 | `kill -9` on the app | 0.3 s |
 | `kill -9` on the lock script | 0.3 s, and the app goes back to the start panel |
-| Hyprland config reload during play | locks again within about a second; 0.3 s after the exit word |
+| Hyprland config reload during play | locks again within about a second; 0.3 s after the goodnight |
 | Emergency key | 0.1 s |
 
 ## macOS and Windows 11

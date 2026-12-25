@@ -1,7 +1,7 @@
 import type { AppState, Bridge } from '../shared/messages';
 import { ExitWatcher, HOLD_MS } from '../shared/exits';
 import { clean, WINDDOWN_MS } from '../shared/settings';
-import { isLocked, next, type StateEvent } from '../shared/state';
+import { GOODNIGHT_MS, isLocked, next, type StateEvent } from '../shared/state';
 
 /**
  * Stands in for Electron when the page is opened in an ordinary browser, to try the scenes out.
@@ -25,6 +25,7 @@ export function browserBridge(): Bridge {
     const { minutes } = stored();
     if (state === 'play' && minutes) clock = setTimeout(() => advance('sunset'), (minutes * 60_000) / timeScale);
     if (state === 'winddown') clock = setTimeout(() => advance('asleep'), WINDDOWN_MS / timeScale);
+    if (state === 'goodnight') clock = setTimeout(() => enter('setup'), GOODNIGHT_MS);
     // Fullscreen can be refused, for instance on a phone. The preview works without it.
     if (isLocked(state)) document.documentElement.requestFullscreen?.().catch(() => {});
     else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -48,7 +49,7 @@ export function browserBridge(): Bridge {
   addEventListener('keydown', (key) => {
     if (key.repeat) return;
     // A page cannot close its own tab, so the exit word goes back to Setup.
-    if (exits.down(key.code, performance.now())) enter('setup');
+    if (exits.down(key.code, performance.now())) enter(next(state, 'exit') === state ? 'setup' : 'goodnight');
     syncHold();
   });
   addEventListener('keyup', (key) => {

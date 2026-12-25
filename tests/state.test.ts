@@ -14,6 +14,15 @@ it('runs one way from play to night', () => {
   expect(next('setup', 'sunset')).toBe('setup');
 });
 
+it('says goodnight on the exit word, once', () => {
+  expect(next('play', 'exit')).toBe('goodnight');
+  expect(next('winddown', 'exit')).toBe('goodnight');
+  // No change means quit at once.
+  for (const state of ['goodnight', 'night', 'setup'] as const) expect(next(state, 'exit')).toBe(state);
+  expect(next('goodnight', 'toggle')).toBe('setup');
+  expect(isLocked('goodnight')).toBe(true);
+});
+
 it('locks everything but setup', () => {
   expect((['setup', 'play', 'winddown', 'night'] as const).map(isLocked)).toEqual([false, true, true, true]);
 });

@@ -74,14 +74,14 @@ export class Speldosan implements Scene {
     // The letters run from Q at 0.13 to the last key at 0.95; spread the bells over them.
     const step = Math.max(0, Math.min(NOTES - 1, Math.floor(((event.x - 0.09) / 0.72) * NOTES)));
     audio.note(pitch(step), BY_ROW[event.row] ?? 'speldosa', loud);
-    this.strike(step, sleepy);
+    this.strike(step, sleepy, event.energy);
   }
-  private strike(i: number, sleepy: number): void {
+  private strike(i: number, sleepy: number, energy = 0): void {
     const bar = this.bars[i]!;
     bar.ring = 1;
     this.sparks.add(bar.root.position.clone().add(new THREE.Vector3(0, 1.4 - i * 0.08, 0.5)), COLORS[i]!, 2, 0.2, 1.7, 1.5);
     const listener = this.listeners[i < 4 ? 0 : i < 7 ? 1 : 2]!;
-    if (!listener.asleep) listener.hop(0.35 * (1 - sleepy * 0.6));
+    if (!listener.asleep) listener.hop((0.35 + energy * 0.3) * (1 - sleepy * 0.6), energy);
   }
   quiet(): void {}
 

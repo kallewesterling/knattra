@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { AppState, LockStatus } from '../shared/messages';
 import { ExitWatcher, HOLD_MS } from '../shared/exits';
 import { clean, WINDDOWN_MS, type Settings } from '../shared/settings';
-import { isLocked, next, type StateEvent } from '../shared/state';
+import { GOODNIGHT_MS, isLocked, next, type StateEvent } from '../shared/state';
 import { SystemLock } from './lock';
 
 // Both ways out are detected here, not in the page, so they keep working when the page hangs.
@@ -53,6 +53,9 @@ function runClock(): void {
     clock = setTimeout(() => advance('sunset'), (settings.minutes * 60_000) / timeScale);
   } else if (state === 'winddown') {
     clock = setTimeout(() => advance('asleep'), WINDDOWN_MS / timeScale);
+  } else if (state === 'goodnight') {
+    // Runs here and not in the page, so the app quits even if the page hangs.
+    clock = setTimeout(() => app.quit(), GOODNIGHT_MS);
   }
 }
 
@@ -130,7 +133,12 @@ function createWindow(): void {
     if (input.type === 'keyUp') {
       exits.up(input.code, now);
     } else if (!input.isAutoRepeat) {
-      if (exits.down(input.code, now)) return app.quit();
+      if (exits.down(input.code, now)) {
+        // First a quick goodnight. Typed again during it, or when it is night already, quit at once.
+        const before = state;
+        advance('exit');
+        if (state === before) return app.quit();
+      }
     }
     syncHold();
   });

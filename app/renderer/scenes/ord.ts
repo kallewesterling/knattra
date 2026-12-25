@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BARE, NUMBERS, WORDS } from '../../shared/content';
+import { NOTES, pitch } from '../core/audio';
 import type { KeyEvent } from '../core/keyboard';
 import { Actor } from '../world/actor';
 import * as animals from '../world/animals';
@@ -11,6 +12,9 @@ import { MODELS } from '../world/things';
 import type { Scene, World } from './scene';
 
 const SWAP_S = 0.4;
+/** In a flurry of keys the picture changes no faster than this, so that there is time
+    to see it and it does not flash (rule S1, tests/flash.mjs). */
+const HURRY_S = 0.8;
 const WARM = [C.red, C.orange, C.blue, C.green, C.purple];
 
 /** A wooden block with a letter on it. */
@@ -63,6 +67,8 @@ export class Ord implements Scene {
   private say: string[] = [];
   private friend = new Actor(animals.nalle(), 'walk', 1.05).at(-7.3, 0, 1.4, 0.55);
   private t = 0;
+  private shownAt = -9;
+  private pending: KeyEvent | null = null;
 
   constructor(private world: World) {
     this.island = new Island(world.settings.season);
@@ -70,7 +76,7 @@ export class Ord implements Scene {
   }
 
   press(event: KeyEvent, sleepy: number): void {
-    const { audio, settings } = this.world;
+    const { audio } = this.world;
     const { code } = event;
     const now = this.shown.at(-1);
     if (code === 'Space') {
@@ -90,7 +96,24 @@ export class Ord implements Scene {
       return this.sparks.add(Island.ground(event.x, event.row).setY(0.5), '#fff6d8', 1, 0.14);
     }
     audio.hush();
-    audio.effect('pop', 1 - sleepy * 0.5);
+    if (event.energy > 0) {
+      audio.note(pitch(Math.min(NOTES - 1, Math.floor(event.x * NOTES))), 'kalimba', 0.75);
+      this.sparks.add(Island.ground(event.x, event.row).setY(0.5), WARM[Math.floor(event.x * 5) % 5]!, 2, 0.2);
+      this.friend.hop(0.6, event.energy);
+      now?.actor.hop(0.25, event.energy * 0.5);
+      if (this.t - this.shownAt < HURRY_S) {
+        this.pending = event; // the latest key gets its picture as soon as there is room
+        return;
+      }
+    } else audio.effect('pop', 1 - sleepy * 0.5);
+    this.picture(code);
+  }
+  private picture(code: string): void {
+    const { settings } = this.world;
+    const word = WORDS[code], bare = BARE[code];
+    const digit = /^Digit([1-9])$/.exec(code)?.[1];
+    this.pending = null;
+    this.shownAt = this.t;
     const color = WARM[code.charCodeAt(code.length - 1) % WARM.length]!;
     if (word) {
       this.say = [...(settings.letterSounds ? [`bokstav-${word.id.slice(4)}`] : []), word.id];
@@ -130,6 +153,7 @@ export class Ord implements Scene {
 
   update(dt: number, sleepy: number): void {
     this.t += dt;
+    if (this.pending && this.t - this.shownAt >= HURRY_S) this.picture(this.pending.code);
     this.island.update(dt);
     this.sparks.update(dt);
     this.friend.sleep(sleepy > 0.6);

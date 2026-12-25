@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CAST, type Character } from '../../shared/content';
 import type { Effect } from '../core/audio';
-import { pitch } from '../core/audio';
+import { NOTES, pitch } from '../core/audio';
 import type { KeyEvent } from '../core/keyboard';
 import { Actor, type Style } from '../world/actor';
 import * as animals from '../world/animals';
@@ -49,6 +49,11 @@ const PLACES: Record<Name, Place[]> = {
 };
 /** Who is moving at once (rule V6). */
 const MAX_BUSY = 3;
+/** From this energy on the whole scene plays along: all may move, and every key has a note. */
+const LIVELY = 0.15;
+/** Their own sounds are longer than a quick press, so they take turns. */
+const SOUND_GAP_S = 0.45;
+const PARTY_GAP_S = 3;
 const AGAIN_S = 10;
 
 /** Eight characters, each with its own part of the keyboard: Hagen, Havet and Vägen. */
@@ -67,6 +72,8 @@ export class Friends implements Scene {
   private last: { who: number; at: number; count: number; soundEnds: number } | null = null;
   private drives: number[] = Array(8).fill(0);
   private wave = -1;
+  private soundAt = -9;
+  private partyAt = -9;
   private apple: { mesh: THREE.Group; speed: number; eaten: number } | null = null;
 
   constructor(private name: Name, private world: World) {
@@ -132,6 +139,7 @@ export class Friends implements Scene {
       audio.effect('yawn', 0.8);
       return;
     }
+    if (event.energy >= LIVELY) return this.playAlong(event, who);
     const others = this.actors.filter((a) => a.busy && a !== actor).length;
     const again = this.last?.who === who && this.t - this.last.at < AGAIN_S;
     const hadRoom = others < MAX_BUSY && !actor.busy;
@@ -144,6 +152,28 @@ export class Friends implements Scene {
     } else audio.effect('pop', 0.7); // three are moving: the press still gets its flower and a small sound
     audio.hush();
     this.last = { who, at: this.t, count: again ? this.last!.count + 1 : 0, soundEnds: this.t + seconds };
+  }
+  /** Many keys at once: each has its flower, a hop and a note at once, and at full speed everyone joins in. */
+  private playAlong(event: KeyEvent, who: number): void {
+    const { audio } = this.world, { energy } = event;
+    const height = this.places[who]!.hop ?? 0.9;
+    this.actors[who]!.hop(height, energy);
+    this.drives[who] = 1;
+    audio.hush();
+    audio.note(pitch(Math.min(NOTES - 1, Math.floor(event.x * NOTES))), 'kalimba', 0.75);
+    if (this.t - this.soundAt > SOUND_GAP_S) {
+      this.soundAt = this.t;
+      this.sound(who);
+      this.actors[who]!.speak(0.5);
+    }
+    if (energy === 1 && this.t - this.partyAt > PARTY_GAP_S) {
+      this.partyAt = this.t;
+      this.actors.forEach((a, i) => !a.asleep && a.hop((this.places[i]!.hop ?? 0.9) * 0.8, 0.5));
+      this.drives.fill(1);
+      this.island?.breeze();
+    }
+    // Afterwards, when the keys go quiet, the last one is named.
+    this.last = { who, at: this.t, count: 0, soundEnds: this.t + 0.5 };
   }
   private sound(who: number): number {
     const { audio } = this.world, { sound } = this.places[who]!;

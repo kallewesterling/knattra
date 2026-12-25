@@ -43,7 +43,7 @@ export class Setup {
         this.choice('minutes', 'Solen går ner efter', MINUTES.map((value) => ({ value, name: value ? `${value} min` : 'Aldrig' })))),
       el('div', { className: 'pair' },
         el('label', { className: 'slider' }, el('span', {}, 'Ljudstyrka när det är låst'), volume, volumeText),
-        el('div', { className: 'switches' }, this.toggle('voice', 'Rösten säger orden'), this.toggle('letterSounds', 'Bokstavsljud i Ord (från tre år)'), this.toggle('calm', 'Enklare bild för långsam dator'))),
+        el('div', { className: 'switches' }, this.toggle('voice', 'Rösten säger orden'), this.toggle('letterSounds', 'Bokstavsljud i Ord (från tre år)'), this.toggle('lively', 'Häng med när många tangenter trycks'), this.toggle('calm', 'Enklare bild för långsam dator'))),
       start,
       el('p', { className: 'exits' }, 'Lås och lås upp: håll ', el('b', {}, 'Q'), ' och ', el('b', {}, 'P'), ' i två sekunder. Avsluta: skriv ', el('b', {}, 'vuxen'), '.'),
       el('div', { className: 'links' }, record, quit),
@@ -69,7 +69,7 @@ export class Setup {
       return el('label', {}, input, el('span', {}, el('b', {}, name), ...(about ? [el('small', {}, about)] : [])));
     }));
   }
-  private toggle(key: 'voice' | 'letterSounds' | 'calm', name: string): HTMLElement {
+  private toggle(key: 'voice' | 'letterSounds' | 'calm' | 'lively', name: string): HTMLElement {
     const input = el('input', { type: 'checkbox', checked: this.settings[key] });
     input.addEventListener('change', () => this.set(key, input.checked));
     return el('label', {}, input, el('span', {}, name));

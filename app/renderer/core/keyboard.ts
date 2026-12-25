@@ -13,11 +13,18 @@ export interface KeyPosition {
 
 export interface KeyEvent extends KeyPosition {
   code: string;
+  /** 0 for one press at a time, up to 1 when many keys come at once or in quick succession. */
+  energy: number;
 }
 
 /** Presses this close to the first one are the same slap of the hand. */
 export const MASH_MS = 80;
 export const MAX_PER_SECOND = 5;
+/** When playing along, every key counts, up to this. Two hands reach about 20. */
+export const LIVELY_PER_SECOND = 24;
+const ENERGY_MS = 700;
+/** This many presses in that time is full energy; three or fewer is none. */
+const FULL_ENERGY = 9;
 
 // Each row's keys and how far its first key sits from the left edge, in key widths.
 const ROWS: [number, string[]][] = [
@@ -58,12 +65,14 @@ export class KeyboardModel {
    * The first key of a slap answers at once. Waiting to average the slap's position would cost
    * 80 ms on every press, against rule I1.
    */
-  press(code: string, now: number): KeyEvent | null {
-    if (now - this.lastEventAt < MASH_MS) return null;
+  press(code: string, now: number, lively = false): KeyEvent | null {
+    if (!lively && now - this.lastEventAt < MASH_MS) return null;
     this.recent = this.recent.filter((t) => now - t < 1000);
-    if (this.recent.length >= MAX_PER_SECOND) return null;
+    if (this.recent.length >= (lively ? LIVELY_PER_SECOND : MAX_PER_SECOND)) return null;
     this.recent.push(now);
     this.lastEventAt = now;
-    return { code, ...positionOf(code) };
+    const lately = this.recent.filter((t) => now - t < ENERGY_MS).length;
+    const energy = lively ? Math.max(0, Math.min(1, (lately - 3) / (FULL_ENERGY - 3))) : 0;
+    return { code, energy, ...positionOf(code) };
   }
 }

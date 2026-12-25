@@ -146,7 +146,7 @@ export class Island {
     const mesh = put(group(rod(C.grassDark, 0.04, 0.6, [0, 0.3, 0]), ball(C.yellow, [0.14, 0.12, 0.14], [0, 0.65, 0]), ...petals), [at.x, 0, at.z], [0.45, 0, 0], 0.01);
     this.root.add(mesh);
     this.blossoms.push({ mesh, age: 0 });
-    if (this.blossoms.length > 12) this.root.remove(this.blossoms.shift()!.mesh);
+    if (this.blossoms.length > 24) this.root.remove(this.blossoms.shift()!.mesh);
   }
   breeze(): void {
     this.gust = 1;

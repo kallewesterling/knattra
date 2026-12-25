@@ -1,8 +1,12 @@
 import type { AppState } from './messages';
 
-export type StateEvent = 'start' | 'toggle' | 'sunset' | 'asleep';
+export type StateEvent = 'start' | 'toggle' | 'sunset' | 'asleep' | 'exit';
 
-/** Spec §7.1. Quitting works in every state, so it is not a state here. */
+/** How long the goodnight lasts, and how much of it is the sunset. */
+export const GOODNIGHT_MS = 7000;
+export const GOODNIGHT_SUNSET_MS = 4500;
+
+/** Spec §7.1. `exit` is the exit word. Where it changes nothing, the app quits at once. */
 export function next(state: AppState, event: StateEvent): AppState {
   switch (event) {
     case 'start':
@@ -13,6 +17,8 @@ export function next(state: AppState, event: StateEvent): AppState {
       return state === 'play' ? 'winddown' : state;
     case 'asleep':
       return state === 'winddown' ? 'night' : state;
+    case 'exit':
+      return state === 'play' || state === 'winddown' ? 'goodnight' : state;
   }
 }
 

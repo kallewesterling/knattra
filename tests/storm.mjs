@@ -32,7 +32,8 @@ const typeWord = async (app) => {
     await send(app, 'keyUp', key).catch(() => {});
   }
 };
-const closes = (app, ms = 5000) =>
+// The exit word is followed by a goodnight of seven seconds.
+const closes = (app, ms = 9000) =>
   Promise.race([
     app.waitForEvent('close').then(() => true),
     new Promise((done) => setTimeout(() => done(false), ms)),

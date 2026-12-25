@@ -1,9 +1,9 @@
 import type { SceneName, Season } from '../shared/content';
 import type { AppState, Bridge } from '../shared/messages';
 import { WINDDOWN_MS } from '../shared/settings';
-import { isLocked } from '../shared/state';
+import { GOODNIGHT_SUNSET_MS, isLocked } from '../shared/state';
 import { browserBridge } from './browser';
-import { AudioEngine } from './core/audio';
+import { AudioEngine, semitone } from './core/audio';
 import { KeyboardModel, type KeyEvent } from './core/keyboard';
 import { Friends } from './scenes/friends';
 import { Ord } from './scenes/ord';
@@ -21,6 +21,9 @@ declare global {
 }
 
 const SUNRISE_S = 6;
+/** The last line of Blinka lilla stjärna, as half steps. */
+const LULLABY = [5, 5, 4, 4, 2, 2, 0];
+const LULLABY_MS = 620;
 const bridge = window.knattra ?? browserBridge();
 const stage = new Stage(document.querySelector('canvas')!);
 const audio = new AudioEngine(bridge.clip);
@@ -33,6 +36,9 @@ let stateSince = performance.now();
 let scene: Scene;
 let shown = '';
 let quietTimer: number | undefined;
+/** How light and how sleepy it was when the state last changed: the goodnight goes on from there. */
+let before = { time: 1, sleepy: 0 };
+let lullaby: number[] = [];
 let last = performance.now();
 
 function makeScene(name: SceneName): Scene {
@@ -57,12 +63,14 @@ function openScene(fresh = false): void {
 /** 0 before the wind-down, 1 when it is over. */
 function sleepiness(now: number): number {
   if (state === 'night') return 1;
+  if (state === 'goodnight') return before.sleepy + (1 - before.sleepy) * clamp01((now - stateSince) / GOODNIGHT_SUNSET_MS);
   return state === 'winddown' ? clamp01(((now - stateSince) * bridge.timeScale) / WINDDOWN_MS) : 0;
 }
 /** Morning, day, golden light in the last tenth, dusk and night (spec §6.5). */
 function timeOfDay(now: number): number {
   const age = (now - stateSince) / 1000;
   if (state === 'setup') return scene.daylight;
+  if (state === 'goodnight') return before.time + (4 - before.time) * smooth(clamp01((now - stateSince) / GOODNIGHT_SUNSET_MS));
   if (state !== 'play') return Math.max(scene.daylight, 2) + (4 - Math.max(scene.daylight, 2)) * smooth(sleepiness(now));
   const rising = Math.max(0, scene.daylight - 1 + smooth(clamp01(age / SUNRISE_S)));
   if (!settings.minutes) return rising;
@@ -71,11 +79,12 @@ function timeOfDay(now: number): number {
 }
 
 function respond(event: KeyEvent): void {
-  if (state === 'night') return stage.twinkle(event.x);
+  if (state === 'night' || state === 'goodnight') return stage.twinkle(event.x);
   const sleepy = sleepiness(performance.now());
+  event.energy *= 1 - sleepy;
   scene.press(event, sleepy);
   clearTimeout(quietTimer);
-  quietTimer = setTimeout(() => isLocked(state) && state !== 'night' && scene.quiet(sleepy), QUIET_MS);
+  quietTimer = setTimeout(() => (state === 'play' || state === 'winddown') && scene.quiet(sleepy), QUIET_MS);
 }
 
 function draw(now: number): void {
@@ -96,7 +105,7 @@ for (const type of ['keydown', 'keyup'] as const) {
       if (state === 'setup') return;
       key.preventDefault();
       if (type === 'keyup' || key.repeat) return;
-      const event = keyboard.press(key.code, performance.now());
+      const event = keyboard.press(key.code, performance.now(), settings.lively);
       if (event) respond(event);
     },
     { capture: true },
@@ -114,12 +123,20 @@ stage.setCalm(settings.calm);
 openScene();
 
 bridge.onState((newState) => {
+  const now = performance.now();
+  before = { time: timeOfDay(now), sleepy: sleepiness(now) };
+  lullaby.forEach(clearTimeout);
+  lullaby = [];
   if (newState === 'play' && state !== 'play') openScene(true);
-  if (newState === 'setup') audio.hush();
+  if (newState === 'setup' || newState === 'goodnight') audio.hush();
+  if (newState === 'goodnight') {
+    clearTimeout(quietTimer);
+    lullaby = LULLABY.map((n, i) => setTimeout(() => audio.note(semitone(n), 'speldosa', 1 - i * 0.08), 500 + i * LULLABY_MS));
+  }
   state = newState;
-  stateSince = performance.now();
+  stateSince = now;
   document.body.dataset.state = state;
-  audio.loudness(state === 'winddown' ? 0.6 : 1);
+  audio.loudness(state === 'winddown' || state === 'goodnight' ? 0.6 : 1);
 });
 bridge.onHold((holding) => document.body.classList.toggle('holding', holding));
 bridge.onLock((status) => setup.lock(status));

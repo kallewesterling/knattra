@@ -27,3 +27,20 @@ it('lets five events a second through', () => {
   for (let t = 0; t < 10_000; t += 10) if (model.press('KeyA', t)) passed++;
   expect(passed).toBe(50);
 });
+
+it('answers every key of a slap when playing along, with rising energy', () => {
+  const model = new KeyboardModel();
+  const slap = ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL'].map((code, i) => model.press(code, i * 5, true));
+  expect(slap.every(Boolean)).toBe(true);
+  expect(slap[0]!.energy).toBe(0);
+  expect(slap.at(-1)!.energy).toBe(1);
+  expect(model.press('KeyA', 2000, true)!.energy).toBe(0); // calm again
+});
+
+it('stays calm for one key at a time, and has a limit', () => {
+  const model = new KeyboardModel();
+  for (let t = 0; t < 5000; t += 350) expect(model.press('KeyA', t, true)!.energy).toBe(0);
+  let passed = 0;
+  for (let t = 10_000; t < 20_000; t += 10) if (model.press('KeyA', t, true)) passed++;
+  expect(passed).toBe(240);
+});

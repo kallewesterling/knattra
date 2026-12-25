@@ -29,6 +29,11 @@ for (const state of ['setup', 'play']) {
   await page.keyboard.up('p');
 }
 await page.keyboard.type('vuxen', { delay: 20 });
+await inState('goodnight');
+await page.waitForSelector('body[data-state=setup]', { timeout: 9000 });
+// A second time during the goodnight ends it at once.
+await page.click('#setup .start');
+await page.keyboard.type('vuxenvuxen', { delay: 20 });
 await inState('setup');
 assert.deepEqual(errors, []);
 await browser.close();

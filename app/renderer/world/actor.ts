@@ -12,6 +12,8 @@ export class Actor {
   private t = Math.random() * 10;
   private hopAt = -1;
   private hopHeight = 0.9;
+  private tempo = 1;
+  private again: [number, number] | null = null;
   private talking = 0;
   private wave = 0;
   private spin = 0;
@@ -43,11 +45,19 @@ export class Actor {
     return this.hopAt >= 0 || this.talking > 0 || this.eating > 0;
   }
 
-  hop(height = 0.9): void {
+  /** `energy` 0 to 1: a quicker hop with less crouching first, and another one right after if asked again. */
+  hop(height = 0.9, energy = 0): void {
     // A hop in progress is not restarted, or a mashed key would freeze it at its first frame.
-    if (this.hopAt < 0) [this.hopAt, this.hopHeight] = [0, height];
+    if (this.hopAt < 0) this.takeOff(height, energy);
+    else if (energy > 0) this.again = [height, energy];
     this.wave = 1;
     this.spin = 1;
+  }
+  private takeOff(height: number, energy: number): void {
+    this.hopAt = energy * 0.14;
+    this.hopHeight = height * (1 - energy * 0.35);
+    this.tempo = 1 + energy * 0.9;
+    this.again = null;
   }
   speak(seconds: number): void {
     this.talking = Math.max(this.talking, seconds);
@@ -96,9 +106,12 @@ export class Actor {
     const breath = Math.sin(this.t * (1.5 + awake * 0.5)) * (0.012 + this.sleepiness * 0.014);
     let lift = 0, stretch = breath;
     if (this.hopAt >= 0) {
-      this.hopAt += dt / HOP_S;
+      this.hopAt += (dt / HOP_S) * this.tempo;
       const h = this.hopAt;
-      if (h >= 1.25) this.hopAt = -1;
+      if (h >= (this.again ? 1 : 1.25)) {
+        this.hopAt = -1;
+        if (this.again) this.takeOff(...this.again);
+      }
       else if (h < 0.18) stretch -= 0.14 * Math.sin((h / 0.18) * Math.PI * 0.5);
       else if (h < 1) {
         const u = (h - 0.18) / 0.82;

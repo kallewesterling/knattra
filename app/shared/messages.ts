@@ -1,7 +1,8 @@
 // Types only: the sandboxed preload imports this and cannot load other files at run time.
 import type { Settings } from './settings';
 
-export type AppState = 'setup' | 'play' | 'winddown' | 'night';
+/** `goodnight` is the quick sunset after the exit word; the app quits when it is over. */
+export type AppState = 'setup' | 'play' | 'winddown' | 'night' | 'goodnight';
 /** What keeps the desktop's own shortcuts away: working, not made for this system, or failed. */
 export type LockStatus = 'ready' | 'missing' | 'failed';
 
