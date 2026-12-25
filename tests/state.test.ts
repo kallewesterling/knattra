@@ -1,0 +1,19 @@
+import { expect, it } from 'vitest';
+import { isLocked, next } from '../app/main/state';
+
+it('toggles between setup and play', () => {
+  expect(next('setup', 'toggle')).toBe('play');
+  for (const state of ['play', 'winddown', 'night'] as const) expect(next(state, 'toggle')).toBe('setup');
+});
+
+it('runs one way from play to night', () => {
+  expect(next('setup', 'start')).toBe('play');
+  expect(next('play', 'sunset')).toBe('winddown');
+  expect(next('winddown', 'asleep')).toBe('night');
+  expect(next('night', 'start')).toBe('night');
+  expect(next('setup', 'sunset')).toBe('setup');
+});
+
+it('locks everything but setup', () => {
+  expect((['setup', 'play', 'winddown', 'night'] as const).map(isLocked)).toEqual([false, true, true, true]);
+});

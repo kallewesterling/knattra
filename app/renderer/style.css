@@ -1,0 +1,27 @@
+* { box-sizing: border-box; }
+body { margin: 0; overflow: hidden; font: 20px/1.5 system-ui, sans-serif; color: #2b3a42; user-select: none; }
+canvas { display: block; width: 100vw; height: 100vh; }
+
+#setup {
+  position: fixed; inset: 0; margin: auto; width: 26em; height: fit-content; padding: 2em;
+  text-align: center; background: #fffaf0; border-radius: 1.5em;
+}
+#setup h1 { margin: 0 0 0.5em; }
+#setup button {
+  font: inherit; font-weight: 700; padding: 0.6em 2em; border: 0; border-radius: 2em;
+  background: #f6c445; color: inherit;
+}
+
+/* Everything but Setup is locked: no panel, no pointer, no clicks. */
+body:not([data-state='setup']) { cursor: none; }
+body:not([data-state='setup']) * { pointer-events: none; }
+body:not([data-state='setup']) #setup { display: none; }
+
+/* Fills around the edge while Q and P are held. The time matches HOLD_MS. */
+@property --filled { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+#ring {
+  position: fixed; inset: 0; padding: 8px; opacity: 0; pointer-events: none;
+  background: conic-gradient(#fffaf0 var(--filled), transparent 0);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.holding #ring { opacity: 1; --filled: 100%; transition: --filled 2s linear; }

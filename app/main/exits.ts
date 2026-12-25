@@ -1,0 +1,61 @@
+// The adult's two ways out (spec §7.2). Keys are physical positions, times are in ms.
+
+export const HOLD_KEYS = ['KeyQ', 'KeyP'];
+export const HOLD_MS = 2000;
+export const EXIT_WORD = ['KeyV', 'KeyU', 'KeyX', 'KeyE', 'KeyN'];
+export const LETTER_GAP_MS = 2000;
+
+export class ExitWatcher {
+  /** When Q and P became the only keys down, or null if they are not. */
+  holdSince: number | null = null;
+  private held = new Set<string>();
+  private matched = 0;
+  private lastLetterAt = 0;
+
+  /**
+   * Returns true when this press completes the exit word. Leave auto-repeats out.
+   * A press of a key already marked as held means its key-up was lost, so it still counts
+   * for the word. Ignoring it could keep an adult locked in.
+   */
+  down(code: string, now: number): boolean {
+    if (!this.held.has(code)) {
+      this.held.add(code);
+      this.updateHold(now);
+    }
+    return this.matchWord(code, now);
+  }
+
+  up(code: string, now: number): void {
+    this.held.delete(code);
+    this.updateHold(now);
+  }
+
+  /** Focus was lost, so key-ups may have been missed. */
+  clear(): void {
+    this.held.clear();
+    this.holdSince = null;
+    this.matched = 0;
+  }
+
+  /** Call when the hold has been acted on: the keys must come up before it counts again. */
+  consumeHold(): void {
+    this.holdSince = null;
+  }
+
+  private updateHold(now: number): void {
+    const only = this.held.size === HOLD_KEYS.length && HOLD_KEYS.every((k) => this.held.has(k));
+    this.holdSince = only ? now : null;
+  }
+
+  private matchWord(code: string, now: number): boolean {
+    if (this.matched > 0 && now - this.lastLetterAt > LETTER_GAP_MS) this.matched = 0;
+    if (code !== EXIT_WORD[this.matched]) this.matched = 0;
+    if (code === EXIT_WORD[this.matched]) {
+      this.matched++;
+      this.lastLetterAt = now;
+    }
+    if (this.matched < EXIT_WORD.length) return false;
+    this.matched = 0;
+    return true;
+  }
+}
