@@ -42,6 +42,19 @@ for (const state of ['setup', 'play']) {
   await page.keyboard.up('q');
   await page.keyboard.up('p');
 }
+// Browsers lose key-ups, and a French Q sits where others have A.
+const key = (type, code, letter, repeat = false) => page.evaluate(([type, init]) =>
+  dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init })), [type, { code, key: letter, repeat }]);
+await key('keydown', 'CapsLock', 'CapsLock');
+await key('keydown', 'Enter', 'Enter');
+await page.waitForTimeout(3100);
+for (const [q, state] of [['KeyQ', 'setup'], ['KeyA', 'play']]) {
+  await key('keydown', q, 'q');
+  await key('keydown', 'KeyP', 'p');
+  await inState(state);
+  await key('keyup', q, 'q');
+  await key('keyup', 'KeyP', 'p');
+}
 await page.keyboard.type('vuxen', { delay: 20 });
 await inState('goodnight');
 await page.waitForSelector('body[data-state=dark]', { timeout: 9000 });

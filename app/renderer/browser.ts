@@ -1,10 +1,14 @@
 /// <reference types="vite/client" />
 import type { AppState, Bridge } from '../shared/messages';
-import { ExitWatcher, HOLD_MS } from '../shared/exits';
+import { ExitWatcher, HOLD_KEYS, HOLD_MS } from '../shared/exits';
 import { clean, WINDDOWN_MS } from '../shared/settings';
 import { GOODNIGHT_MS, isLocked, next, type StateEvent } from '../shared/state';
 
 const CLIPS = import.meta.glob<string>('../assets/audio/*.ogg', { query: '?url&no-inline', import: 'default', eager: true });
+
+/** A browser does not always tell when a key comes up: never for Caps Lock on a Mac, nor for a key pressed with
+    Cmd. One of these not heard from for this long is taken to be up, or Q and P would never work again. */
+const FORGET_MS = 3000;
 
 /** Chromium only, and only in fullscreen: most shortcuts then come to the page. Holding Escape always gets out. */
 type KeyboardLock = { keyboard?: { lock?(): Promise<void> } };
@@ -56,15 +60,27 @@ export function browserBridge(): Bridge {
     }
   };
 
+  /** The keys that are down, each with the name it went down by and when it was last heard from. */
+  const down = new Map<string, { name: string; heard: number }>();
   addEventListener('keydown', (key) => {
-    if (key.repeat) return;
+    const now = performance.now();
+    for (const [code, { name, heard }] of down) {
+      if (HOLD_KEYS.includes(name) || now - heard < FORGET_MS) continue;
+      down.delete(code);
+      exits.up(name, now);
+    }
+    // By the letter on the key, so that it also works on a French keyboard.
+    const name = /^[a-z]$/i.test(key.key) ? `Key${key.key.toUpperCase()}` : key.code;
+    down.set(key.code, { name: down.get(key.code)?.name ?? name, heard: now });
+    if (key.repeat) return syncHold();
     // A page cannot close its own tab, so the exit word goes back to Setup.
-    if (exits.escape(key.code, performance.now()) && next(state, 'escape') !== state) enter('setup');
-    if (exits.down(key.code, performance.now())) enter(next(state, 'exit') === state ? 'setup' : 'goodnight');
+    if (exits.escape(name, now) && next(state, 'escape') !== state) enter('setup');
+    if (exits.down(name, now)) enter(next(state, 'exit') === state ? 'setup' : 'goodnight');
     syncHold();
   });
   addEventListener('keyup', (key) => {
-    exits.up(key.code, performance.now());
+    exits.up(down.get(key.code)?.name ?? key.code, performance.now());
+    down.delete(key.code);
     syncHold();
   });
   // Without a keyboard: a finger held on the hint in the corner.
@@ -89,6 +105,7 @@ export function browserBridge(): Bridge {
   addEventListener('pointercancel', letGo);
   addEventListener('blur', () => {
     exits.clear();
+    down.clear();
     syncHold();
   });
 
