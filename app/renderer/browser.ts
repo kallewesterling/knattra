@@ -19,8 +19,6 @@ export function browserBridge(): Bridge {
   const exits = new ExitWatcher();
   let state: AppState = 'setup';
   let timer: number | undefined;
-  /** A finger on the tip in the corner does what Q and P do, as a touchscreen has no keys. */
-  let finger: number | undefined;
   let onState = (_state: AppState, _age: number): void => {};
   let onHold = (_holding: boolean): void => {};
 
@@ -55,12 +53,11 @@ export function browserBridge(): Bridge {
   };
   const advance = (event: StateEvent): void => enter(next(state, event));
   const syncHold = (): void => {
-    const held = exits.holdSince !== null || finger !== undefined;
+    const held = exits.holdSince !== null;
     if (held && timer === undefined) {
       onHold(true);
       timer = setTimeout(() => {
         exits.consumeHold();
-        finger = undefined;
         syncHold();
         advance('toggle');
       }, HOLD_MS);
@@ -82,21 +79,29 @@ export function browserBridge(): Bridge {
     exits.up(key.code, performance.now());
     syncHold();
   });
-  document.querySelector('#tip')?.addEventListener('pointerdown', (event) => {
-    if (!isLocked(state)) return;
-    finger = (event as PointerEvent).pointerId;
-    syncHold();
+  // Without a keyboard: a finger held on the hint in the corner.
+  let finger: number | undefined;
+  const letGo = (): void => {
+    if (finger === undefined) return;
+    clearTimeout(finger);
+    finger = undefined;
+    onHold(false);
+  };
+  addEventListener('pointerdown', (touch) => {
+    const { left, bottom } = document.querySelector('#tip')!.getBoundingClientRect();
+    if (touch.pointerType !== 'touch' || !isLocked(state) || touch.clientX < left - 16 || touch.clientY > bottom + 16) return;
+    letGo();
+    onHold(true);
+    finger = setTimeout(() => {
+      letGo();
+      enter('setup');
+    }, HOLD_MS);
   });
-  for (const type of ['pointerup', 'pointercancel'] as const) {
-    addEventListener(type, (event) => {
-      if (event.pointerId !== finger) return;
-      finger = undefined;
-      syncHold();
-    });
-  }
+  addEventListener('pointerup', letGo);
+  addEventListener('pointercancel', letGo);
   addEventListener('blur', () => {
     exits.clear();
-    finger = undefined;
+    letGo();
     syncHold();
   });
 

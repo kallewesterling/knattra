@@ -179,7 +179,7 @@ export class Stage {
     this.filmFits = false;
     this.camera.aspect = innerWidth / innerHeight;
     // Keep the same width of world in view on a narrower screen.
-    this.camera.fov = 36 * Math.max(1, 1.6 / this.camera.aspect);
+    this.camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(18)) * Math.max(1, 1.6 / this.camera.aspect)));
     this.look();
   }
   private look(): void {

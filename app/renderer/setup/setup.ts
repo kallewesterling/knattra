@@ -20,7 +20,7 @@ const NOTICES: Record<LockStatus, string> = {
   partial: 'Låset fungerar, men volymen eller aviseringarna kan inte styras på den här datorn.',
   missing: 'Datorns egna kortkommandon kan inte stängas av här. Lämna inte barnet ensamt med datorn.',
   failed: 'Låset fungerar inte, så leken stoppas. Starta om Knattra innan ni leker vidare.',
-  web: 'En webbsida kan inte låsa datorn: en del kortkommandon fungerar fortfarande. Sitt bredvid barnet.',
+  web: 'Det här är en smakbit för webben. Hela Knattra är en app för datorn: den är gjord för tangentbordet, och bara den kan hålla resten av datorn låst. Lämna inte barnet ensamt här.',
 };
 type Choice = 'scene' | 'season' | 'look' | 'weather' | 'minutes';
 type Switch = 'voice' | 'letterSounds' | 'calm' | 'lively' | 'trackpad';
@@ -75,7 +75,8 @@ export class Setup {
           record)),
       el('footer', {},
         el('div', { className: 'go' }, start, quit),
-        el('p', { className: 'exits' }, 'Avsluta leken: skriv ', el('b', {}, 'vuxen'), ', sedan ', el('b', {}, 'Esc'), '. Till menyn: håll ', el('b', {}, 'Q'), ' och ', el('b', {}, 'P'), ' i två sekunder', ...(bridge.web ? [', eller fingret uppe till höger'] : []), '.')),
+        el('p', { className: 'exits keys' }, 'Avsluta leken: skriv ', el('b', {}, 'vuxen'), ', sedan ', el('b', {}, 'Esc'), '. Till menyn: håll ', el('b', {}, 'Q'), ' och ', el('b', {}, 'P'), ' i två sekunder.'),
+        el('p', { className: 'exits touch' }, 'Till menyn: håll fingret på texten uppe till höger i två sekunder.')),
     );
     this.fit();
   }
@@ -117,6 +118,6 @@ export class Setup {
   private toggle(key: Switch, name: string, about?: string): HTMLElement {
     const input = el('input', { type: 'checkbox', name: key, checked: this.settings[key] });
     input.addEventListener('change', () => this.set(key, input.checked));
-    return el('label', { className: 'switch' }, el('span', {}, name, ...(about ? [el('small', {}, about)] : [])), input);
+    return el('label', { className: `switch ${key}` }, el('span', {}, name, ...(about ? [el('small', {}, about)] : [])), input);
   }
 }

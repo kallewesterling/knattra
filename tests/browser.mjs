@@ -1,6 +1,6 @@
 // Checks the browser preview. Usage: node tests/browser.mjs URL CHROMIUM
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright-core';
+import { chromium, devices } from 'playwright-core';
 
 const [url, executablePath] = process.argv.slice(2);
 const browser = await chromium.launch({ executablePath });
@@ -96,25 +96,43 @@ for (const scene of ['Hagen', 'Havet', 'Ord']) {
 }
 await long.close();
 
-// Without a keyboard: a tap is a key, and a finger held on the tip is the way out.
-const phone = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 } });
-const touch = await phone.newPage();
-touch.on('pageerror', (error) => errors.push(error.message));
-await touch.goto(url);
-await touch.evaluate(() => localStorage.setItem('knattra.settings', '{broken'));
-await touch.reload(); // what is stored may be damaged
-await touch.tap('#setup .start');
-await touch.waitForSelector('body[data-state=play]');
-await touch.touchscreen.tap(300, 200);
-const tip = await touch.locator('#tip').boundingBox();
-const at = { clientX: tip.x + tip.width / 2, clientY: tip.y + tip.height / 2, pointerId: 7, pointerType: 'touch', bubbles: true };
-await touch.dispatchEvent('#tip', 'pointerdown', at);
-await touch.waitForTimeout(800);
-await touch.dispatchEvent('#tip', 'pointerup', at);
-await touch.waitForTimeout(1800);
-assert.equal(await touch.evaluate(() => document.body.dataset.state), 'play', 'a tap on the tip ends the play');
-await touch.dispatchEvent('#tip', 'pointerdown', at);
-await touch.waitForSelector('body[data-state=setup]');
+// A phone: no keyboard, and on an iPhone neither fullscreen nor pointer lock.
+const { defaultBrowserType: _, ...iphone } = devices['iPhone 13'];
+const phone = await (await browser.newContext(iphone)).newPage();
+phone.setDefaultTimeout(8000);
+phone.on('pageerror', (error) => errors.push(`phone: ${error.message}`));
+await phone.addInitScript(() => {
+  localStorage.setItem('knattra.settings', '{broken'); // what is stored may be damaged
+  delete Element.prototype.requestFullscreen;
+  delete Element.prototype.requestPointerLock;
+  delete Document.prototype.exitPointerLock;
+  const start = AudioScheduledSourceNode.prototype.start;
+  window.sounds = 0;
+  AudioBufferSourceNode.prototype.start = function (...args) { window.sounds++; return start.apply(this, args); };
+});
+const phoneIn = (state) => phone.waitForSelector(`body[data-state=${state}]`);
+await phone.goto(url);
+assert.ok(await phone.evaluate(() => innerWidth < 500), 'the page is laid out for a wide screen');
+assert.match(await phone.innerText('.notice'), /app för datorn/);
+await phone.tap('#setup .start');
+await phoneIn('play');
+await phone.waitForTimeout(1500);
+const before = await phone.evaluate(() => window.sounds);
+await phone.touchscreen.tap(200, 400);
+await phone.waitForTimeout(300);
+assert.ok(await phone.evaluate(() => window.sounds) > before, 'a tap does nothing');
+const { x, y, width, height } = await phone.locator('#tip').boundingBox();
+const finger = await phone.context().newCDPSession(phone);
+const hold = async (ms) => {
+  await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + width / 2, y: y + height / 2 }] });
+  await phone.waitForTimeout(ms);
+  await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+};
+await hold(800);
+await phone.waitForTimeout(1500);
+await phoneIn('play');
+await hold(2300);
+await phoneIn('setup');
 await phone.close();
 
 // Where 3D graphics cannot start, the page says so.

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { KeyboardModel, positionOf } from '../app/renderer/core/keyboard';
+import { keyAt, KeyboardModel, positionOf } from '../app/renderer/core/keyboard';
 
 it('places keys left to right as they sit on the keyboard', () => {
   const xs = ['KeyQ', 'KeyT', 'KeyP', 'BracketLeft'].map((code) => positionOf(code).x);
@@ -43,4 +43,12 @@ it('stays calm for one key at a time, and has a limit', () => {
   let passed = 0;
   for (let t = 10_000; t < 20_000; t += 10) if (model.press('KeyA', t, true)) passed++;
   expect(passed).toBe(240);
+});
+
+it('gives a finger on the screen the key at the same place', () => {
+  for (const code of ['Digit1', 'KeyQ', 'KeyP', 'KeyG', 'KeyM']) {
+    const { x, row } = positionOf(code);
+    expect(keyAt(x, (row + 0.5) / 4)).toBe(code);
+  }
+  for (const [x, y] of [[0, 0], [1, 1], [0, 1], [1, 0], [-1, 2]] as const) expect(positionOf(keyAt(x, y)).kind).toBe('grid');
 });

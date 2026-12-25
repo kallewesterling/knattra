@@ -43,11 +43,6 @@ const keyboard = new KeyboardModel();
 const settings = await bridge.load();
 await document.fonts.load('700 40px Andika', 'AÅÄÖ');
 
-if (bridge.web) {
-  document.body.dataset.web = 'yes';
-  if (matchMedia('(any-pointer: coarse)').matches) document.querySelector('#tip')!.prepend('Meny: håll fingret här i två sekunder', document.createElement('br'));
-}
-
 let state: AppState = 'setup';
 let stateSince = performance.now();
 let scene: Scene;
@@ -177,7 +172,7 @@ const turns = (): boolean => settings.trackpad && (state === 'play' || state ===
 /** Holds the pointer inside the page, so that it can go on for ever and never reaches anything else.
     Escape lets go of it, so ask again now and then. */
 function grab(): void {
-  if (!settings.trackpad || state === 'setup' || document.pointerLockElement || performance.now() - grabbed < 1500) return;
+  if (!settings.trackpad || !document.documentElement.requestPointerLock || state === 'setup' || document.pointerLockElement || performance.now() - grabbed < 1500) return;
   grabbed = performance.now();
   void Promise.resolve(document.documentElement.requestPointerLock()).catch(() => {});
 }
@@ -206,14 +201,12 @@ for (const type of ['keydown', 'keyup'] as const) {
     { capture: true },
   );
 }
-// A web page may be opened where there are no keys: then the screen is the keyboard.
-if (bridge.web) {
-  addEventListener('pointerdown', (touch) => {
-    if (state === 'setup' || touch.pointerType === 'mouse' || (touch.target as Element).closest?.('#tip')) return;
-    const event = keyboard.press(keyAt(touch.clientX / innerWidth, touch.clientY / innerHeight), performance.now(), settings.lively);
-    if (event) respond(event);
-  });
-}
+/** On a touch screen each finger is a key press. */
+addEventListener('pointerdown', (touch) => {
+  if (state === 'setup' || touch.pointerType !== 'touch') return;
+  const event = keyboard.press(keyAt(touch.clientX / innerWidth, touch.clientY / innerHeight), performance.now(), settings.lively);
+  if (event) respond(event);
+});
 for (const type of ['contextmenu', 'wheel', 'dragstart'] as const) {
   addEventListener(type, (event) => (state === 'setup' && type === 'wheel') || event.preventDefault(), { passive: false });
 }
@@ -251,7 +244,7 @@ bridge.onState((newState, age) => {
   document.body.dataset.state = state;
   aside();
   grabbed = 0;
-  if (state === 'setup') document.exitPointerLock();
+  if (state === 'setup') document.exitPointerLock?.(); // an iPhone has none
   else grab();
   if (state !== 'play' && state !== 'winddown') turn.home();
   audio.loudness(state === 'winddown' || state === 'goodnight' ? 0.6 : 1);
