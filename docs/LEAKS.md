@@ -7,8 +7,8 @@ Results: **held** (nothing happened), **leaked** (say what happened), or **–**
 
 ## Linux, Hyprland (ThinkPad 21CG, Omarchy)
 
-2026-12-25, with the rewritten lock script, Hyprland 0.57.2, Electron 45, started from the code and not from the
-downloaded app. A control press of a volume key before locking did change
+2026-12-25, with the rewritten lock script, Hyprland 0.57.2, Electron 45. Tried twice, started from the code
+and as the finished app (`KNATTRA_APP=release/Knattra.AppImage`), with the same results. A control press of a volume key before locking did change
 the volume, so the test can see a leak.
 
 | Try | Result |

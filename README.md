@@ -112,7 +112,8 @@ npm run leaks      # Hyprland: takes over the screen for about four minutes
 ```
 
 This one uses the real lock and a virtual keyboard in the kernel. It presses every shortcut the
-desktop has, then ends the lock in every way there is. Run it after each system upgrade.
+desktop has, then ends the lock in every way there is. Run it after each system upgrade. To try the finished app
+instead of the code: `KNATTRA_APP=release/Knattra.AppImage python3 tests/leaks.py`.
 
 `node tests/flash.mjs URL CHROMIUM` looks for flashing, and `node tests/browser.mjs URL CHROMIUM`
 checks the web version; give it the address of a subfolder to try that too. `KNATTRA_TIME_SCALE=30 npm start` runs a five-minute session in ten seconds.

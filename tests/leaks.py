@@ -7,6 +7,8 @@ is as it was. Then it ends the lock in every way there is and checks that everyt
 
     npm run build && python3 tests/leaks.py [shortcuts] [endings] [touchpad] [reload]
 
+With KNATTRA_APP=release/Knattra.AppImage it tries the finished app instead of the code.
+
 Leave the computer alone for the minute it takes. It stops at the first leak, and it sends keys only
 while Knattra has the keyboard.
 """
@@ -14,6 +16,7 @@ import fcntl, json, os, re, signal, struct, subprocess, sys, tempfile, time, shu
 
 REPO = os.path.realpath(os.path.join(os.path.dirname(__file__), '..'))
 HELPER = f'{REPO}/lock/hyprland/knattra-lock'
+FINISHED = os.environ.get('KNATTRA_APP') and os.path.realpath(os.environ['KNATTRA_APP'])
 CODES = dict(ESCAPE=1, MINUS=12, EQUAL=13, BACKSPACE=14, TAB=15, RETURN=28, CTRL=29, SHIFT=42, SLASH=53,
              RSHIFT=54, COMMA=51, PERIOD=52, ALT=56, SPACE=57, CAPS=58, F35=0, RCTRL=97, PRINT=99, ALT_R=100,
              HOME=102, UP=103, LEFT=105, RIGHT=106, END=107, DOWN=108, DELETE=111, SUPER=125, MENU=127,
@@ -97,7 +100,8 @@ def differences(a, b): return {k: (a[k], b[k]) for k in a if a[k] != b[k]}
 
 class App:
     def __init__(self):
-        self.process = subprocess.Popen([f'{REPO}/node_modules/electron/dist/electron', f'--user-data-dir={profile}', REPO],
+        start = [FINISHED, f'--user-data-dir={profile}'] if FINISHED else [f'{REPO}/node_modules/electron/dist/electron', f'--user-data-dir={profile}', REPO]
+        self.process = subprocess.Popen(start,
                                         cwd=REPO, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         assert until(lambda: (hypr('activewindow') or {}).get('class') == 'knattra', 15), 'Knattra did not get the keyboard'
         time.sleep(1.5)
@@ -201,7 +205,7 @@ def touchpad():
 
 
 def endings(only=''):
-    def script(): return int(run('pgrep', '-f', f'{HELPER} hold').split()[0])
+    def script(): return int(run('pgrep', '-f', 'hyprland/knattra-lock hold').split()[0]) # the finished app has its own copy
     def reload(app):
         run('hyprctl', 'reload')
         time.sleep(0.3)
