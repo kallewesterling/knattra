@@ -29,6 +29,9 @@ export class Stage {
   private starSizes: Float32Array;
   private base: Float32Array;
   private lights = DAY;
+  /** 0 in sunshine, towards 1 under dark clouds. */
+  gloom = 0;
+  private grey = new THREE.Color();
   private time = 1;
   private calm = false;
   private frame = 0;
@@ -98,8 +101,13 @@ export class Stage {
     mix(a.top, b.top, this.sky.uniforms.top!.value);
     mix(a.bottom, b.bottom, this.sky.uniforms.bottom!.value);
     mix(a.sun, b.sun, this.sun.color);
-    this.sun.intensity = a.sunPower + (b.sunPower - a.sunPower) * f;
-    this.fill.intensity = a.fill + (b.fill - a.fill) * f;
+    for (const { value } of [this.sky.uniforms.top!, this.sky.uniforms.bottom!] as { value: THREE.Color }[]) {
+      // As grey as it is light, so that clouds at dusk do not brighten the sky.
+      const y = 0.2126 * value.r + 0.7152 * value.g + 0.0722 * value.b;
+      value.lerp(this.grey.setRGB(y * 0.62, y * 0.7, y * 0.82), this.gloom * 0.85);
+    }
+    this.sun.intensity = (a.sunPower + (b.sunPower - a.sunPower) * f) * (1 - this.gloom * 0.6);
+    this.fill.intensity = (a.fill + (b.fill - a.fill) * f) * (1 - this.gloom * 0.1);
     const angle = (a.angle + (b.angle - a.angle) * f) * Math.PI;
     this.sun.position.set(-Math.cos(angle) * 16 - 3, 9 + Math.sin(angle) * 9, 13);
     (this.stars.material as THREE.ShaderMaterial).uniforms.shown!.value = clamp01((time - 3) * 1.4);

@@ -75,5 +75,6 @@ export function browserBridge(): Bridge {
     recorded: async () => [],
     record: async () => {},
     timeScale,
+    weather: new URLSearchParams(location.search).get('weather') ?? undefined,
   };
 }

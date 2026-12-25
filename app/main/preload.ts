@@ -14,6 +14,7 @@ const bridge: Bridge = {
   recorded: () => ipcRenderer.invoke('recorded'),
   record: (id, sound) => ipcRenderer.invoke('record', id, sound),
   timeScale: Number(process.argv.find((arg) => arg.startsWith('--time-scale='))?.slice(13) ?? 1),
+  weather: process.argv.find((arg) => arg.startsWith('--weather='))?.slice(10),
 };
 
 contextBridge.exposeInMainWorld('knattra', bridge);

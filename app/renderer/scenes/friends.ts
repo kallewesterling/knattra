@@ -89,10 +89,12 @@ export class Friends implements Scene {
     });
     if (name === 'havet') this.root.add((this.sea = new Sea()).root);
     else this.root.add((this.island = new Island(world.settings.season, name === 'hagen' ? { hut: true, pond: true } : { road: true })).root);
+    if (name === 'hagen') this.island!.keepOff(this.places.map(({ at: [x, , z] }) => ({ x, z })));
     if (name === 'vagen') {
       const pond = ball(C.water, [2.9, 0.1, 1.0], [3.2, 0.03, -2.6]);
       pond.castShadow = false;
       this.root.add(pond);
+      this.island!.keepOff([1.2, 2.5, 3.9, 5.2].map((x) => ({ x, z: -2.6 })));
     }
     this.root.add(this.sparks.root, ...this.actors.map((a) => a.rig.root));
     if (name === 'hagen') {

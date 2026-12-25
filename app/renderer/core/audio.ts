@@ -3,7 +3,8 @@
 export type Instrument = 'speldosa' | 'klockspel' | 'kalimba' | 'klocka';
 export type Effect =
   | 'tick' | 'pop' | 'bubble' | 'whoosh' | 'munch' | 'yawn' | 'boing' | 'splash' | 'val' | 'delfin' | 'klick'
-  | 'bil' | 'buss' | 'tag' | 'brandbil' | 'bat' | 'traktor' | 'flygplan' | 'ballong';
+  | 'bil' | 'buss' | 'tag' | 'brandbil' | 'bat' | 'traktor' | 'flygplan' | 'ballong'
+  | 'rain' | 'hail' | 'thunder';
 
 const C5 = 523.25;
 const PENTATONIC = [0, 2, 4, 7, 9];
@@ -137,6 +138,10 @@ export class AudioEngine {
       case 'bat': { const o = out(1.6, 0.8); for (const f of [147, 220, 294]) this.tone(o, 'triangle', f, f * 0.99, 0, 1.3, 0.6, 0.12, true); return; }
       case 'tag': { const o = out(1.9); [0, 0.24, 0.48, 0.72].forEach((t, i) => this.hiss(o, 1300, 500, t, 0.16, i % 2 ? 0.6 : 1, 0.8, 0.01)); for (const f of [660, 784]) this.tone(o, 'sine', f, f * 1.02, 1, 0.65, 0.4, 0.06, true); return; }
       case 'flygplan': { const o = out(2, 0.8); this.motor(o, 95, 150, 0, 1); this.motor(o, 150, 105, 0.95, 1); return; }
+      // Weather is heard as it begins and then no more: a steady sound would cover the words (rule A1).
+      case 'rain': { const o = out(6, 0.3); this.hiss(o, 1500, 1900, 0, 5.5, 0.8, 0.5, 1.8); for (let i = 0; i < 14; i++) this.tone(o, 'sine', 900 + ((i * 7) % 5) * 130, 700, i * 0.3 + (i % 3) * 0.07, 0.06, 0.35); return; }
+      case 'hail': { const o = out(4, 0.4); for (let i = 0; i < 18; i++) this.tone(o, 'sine', 1250 + ((i * 7) % 5) * 170, 1000, i * 0.19 + (i % 3) * 0.05, 0.05, 0.25 + Math.sin((i / 17) * Math.PI) * 0.5); return; }
+      case 'thunder': { const o = out(3.6, 0.8); this.hiss(o, 240, 130, 0, 3, 0.9, 0.8, 0.5); this.hiss(o, 170, 110, 0.9, 2.4, 0.7, 0.9, 0.4); return; }
       case 'ballong': return this.hiss(out(1.6, 0.7), 500, 380, 0, 1.4, 1, 0.6, 0.25);
     }
   }

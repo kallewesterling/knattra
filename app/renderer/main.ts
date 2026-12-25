@@ -12,6 +12,7 @@ import { Speldosan } from './scenes/speldosan';
 import { Setup } from './setup/setup';
 import { clamp01, smooth } from './world/kit';
 import { Stage } from './world/stage';
+import { asWeather, Weather } from './world/weather';
 
 declare global {
   interface Window {
@@ -36,6 +37,8 @@ await document.fonts.load('700 40px Andika', 'AÅÄÖ');
 let state: AppState = 'setup';
 let stateSince = performance.now();
 let scene: Scene;
+/** The sea has none. */
+let weather: Weather | null = null;
 let shown = '';
 let quietTimer: number | undefined;
 /** How light and how sleepy it was when the state last changed: the goodnight goes on from there. */
@@ -59,6 +62,12 @@ function openScene(fresh = false): void {
   document.body.dataset.scene = settings.scene;
   stage.setUnderWater(scene.underWater ?? false);
   stage.scene.add(scene.root);
+  if (weather) {
+    stage.scene.remove(weather.root);
+    weather.dispose();
+  }
+  weather = scene.underWater ? null : new Weather(settings.season, audio, asWeather(bridge.weather));
+  if (weather) stage.scene.add(weather.root);
   void audio.prepare(scene.clips);
 }
 
@@ -98,7 +107,10 @@ function draw(now: number): void {
   if (state === 'dark' && now - stateSince > DARK_MS) return; // nothing to see, so rest
   const sleepy = sleepiness(now);
   scene.update(dt, sleepy);
-  stage.light(timeOfDay(now));
+  const time = timeOfDay(now);
+  weather?.update(dt, time, state === 'play', bridge.timeScale);
+  stage.gloom = weather?.gloom ?? 0;
+  stage.light(time);
   stage.render(dt);
 }
 

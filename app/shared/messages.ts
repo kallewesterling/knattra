@@ -26,4 +26,6 @@ export interface Bridge {
   record(id: string, sound: ArrayBuffer | null): Promise<void>;
   /** Speeds up the session clock in tests. */
   timeScale: number;
+  /** Tests and tries: this weather comes at once and stays. */
+  weather?: string;
 }

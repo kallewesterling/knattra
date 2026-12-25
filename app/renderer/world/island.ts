@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Season } from '../../shared/content';
-import { ball, block, C, clamp01, dice, drum, group, mat, put, rod } from './kit';
+import { ball, block, C, clamp01, dice, drum, group, mat, put, rod, smooth } from './kit';
 
 // The herdr pasture's floating island, rounder and wider, with everything a child is meant to
 // follow kept off it: the ground stays plain (rule V8).
@@ -31,6 +31,16 @@ function rough(geometry: THREE.BufferGeometry, color: string, y: number): THREE.
   return made;
 }
 
+/** A flower stands this long, then droops, browns and is gone. */
+const STAND_S = [10, 16] as const;
+const WILT_S = 4;
+/** More than this and the oldest begin to wilt early. */
+const MAX_FLOWERS = 22;
+/** This many flowers later a spot may be used again. */
+const REMEMBER = 30;
+const WILTED = new THREE.Color('#9a7a4c');
+interface Flower { mesh: THREE.Group; head: THREE.Group; age: number; stands: number; lean: number; faded: { material: THREE.MeshStandardMaterial; fresh: THREE.Color }[] }
+
 export interface IslandParts { pond?: boolean; hut?: boolean; road?: boolean }
 export const HUT_DOOR = new THREE.Vector3(-7.4, 0, -3.1);
 
@@ -39,13 +49,21 @@ export class Island {
   private trees: THREE.Group[] = [];
   private clouds: THREE.Group[] = [];
   private flakes: THREE.Mesh[] = [];
-  private blossoms: { mesh: THREE.Group; age: number }[] = [];
+  private blossoms: Flower[] = [];
+  /** Where flowers have stood lately, oldest first. */
+  private grown: THREE.Vector3[] = [];
+  /** Round places where a flower would not be seen. */
+  private taken: { x: number; z: number; r: number }[] = [];
+  private road = false;
   private t = 0;
   private gust = 0;
   private flowerColors: string[];
 
   constructor(season: Season, parts: IslandParts = {}) {
     const look = LOOK[season], roll = dice(41);
+    this.road = parts.road ?? false;
+    if (parts.hut) this.taken.push({ x: -7.9, z: -4.1, r: 2.1 });
+    if (parts.pond) this.taken.push({ x: 6.3, z: -2.6, r: 2 });
     this.flowerColors = look.flowers.length ? look.flowers : ['#bfe3f5', '#ffffff', '#dcecf6'];
     const wide = new THREE.Group();
     wide.scale.set(1.18, 1, 0.8);
@@ -139,14 +157,64 @@ export class Island {
   static ground(x: number, row: number): THREE.Vector3 {
     return new THREE.Vector3((x - 0.46) * 17.5, 0, -4 + row * 2.3);
   }
-  /** A flower comes up at the key's own place, and goes again after a while. */
+  /** Keeps flowers from coming up under the animals that stand here. */
+  keepOff(places: { x: number; z: number }[]): void {
+    this.taken.push(...places.map(({ x, z }) => ({ x, z, r: 1 })));
+  }
+  /** A spot near `at` where nothing stands and no flower has been lately. */
+  private spot(at: THREE.Vector3): THREE.Vector3 {
+    const free = (x: number, z: number): boolean =>
+      (x / 10.6) ** 2 + (z / 7) ** 2 < 1 &&
+      !this.taken.some((one) => Math.hypot(x - one.x, z - one.z) < one.r) &&
+      !(this.road && [[1, 1.1], [4.2, 1.1], [-2.5, 0.7]].some(([middle, half]) => Math.abs(z - middle!) < half!));
+    let best = at, room = -1;
+    for (let i = 0; i < 40; i++) {
+      // Close to the key's own place at first, further out if it is crowded there.
+      const angle = Math.random() * Math.PI * 2, far = 0.3 + Math.random() * (1 + i * 0.07);
+      const x = at.x + Math.cos(angle) * far, z = at.z + Math.sin(angle) * far;
+      if (!free(x, z)) continue;
+      const nearest = Math.min(9, ...this.grown.map((one) => Math.hypot(x - one.x, z - one.z)));
+      if (nearest > room) [best, room] = [new THREE.Vector3(x, 0, z), nearest];
+      if (nearest > 0.75) break;
+    }
+    this.grown.push(best);
+    if (this.grown.length > REMEMBER) this.grown.shift();
+    return best;
+  }
+  /** A flower comes up near the key's own place, never where one has just been, and wilts after a while. */
   blossom(at: THREE.Vector3): void {
-    const color = this.flowerColors[Math.abs(Math.round(at.x * 7 + at.z * 3)) % this.flowerColors.length]!;
-    const petals = Array.from({ length: 6 }, (_, i) => ball(color, [0.15, 0.09, 0.15], [Math.cos((i * Math.PI) / 3) * 0.19, 0.62, Math.sin((i * Math.PI) / 3) * 0.19]));
-    const mesh = put(group(rod(C.grassDark, 0.04, 0.6, [0, 0.3, 0]), ball(C.yellow, [0.14, 0.12, 0.14], [0, 0.65, 0]), ...petals), [at.x, 0, at.z], [0.45, 0, 0], 0.01);
+    const { x, z } = this.spot(at);
+    const color = this.flowerColors[Math.floor(Math.random() * this.flowerColors.length)]!;
+    const petals = Array.from({ length: 6 }, (_, i) => ball(color, [0.15, 0.09, 0.15], [Math.cos((i * Math.PI) / 3) * 0.19, 0, Math.sin((i * Math.PI) / 3) * 0.19]));
+    const head = put(group(ball(C.yellow, [0.14, 0.12, 0.14], [0, 0.03, 0]), ...petals), [0, 0.62, 0]);
+    const mesh = put(group(rod(C.grassDark, 0.04, 0.6, [0, 0.3, 0]), head), [x, 0, z], [0.45, 0, 0], 0.01);
     this.root.add(mesh);
-    this.blossoms.push({ mesh, age: 0 });
-    if (this.blossoms.length > 24) this.root.remove(this.blossoms.shift()!.mesh);
+    this.blossoms.push({ mesh, head, age: 0, stands: STAND_S[0] + Math.random() * (STAND_S[1] - STAND_S[0]), lean: Math.random() < 0.5 ? -1 : 1, faded: [] });
+    const standing = this.blossoms.filter((one) => one.age < one.stands);
+    if (standing.length > MAX_FLOWERS) standing[0]!.stands = standing[0]!.age;
+    if (this.blossoms.length > MAX_FLOWERS * 2) this.pick(this.blossoms.shift()!);
+  }
+  private pick(flower: Flower): void {
+    this.root.remove(flower.mesh);
+    for (const { material } of flower.faded) material.dispose();
+  }
+  /** `u` runs from 0, fresh, to 1, gone. */
+  private wilt(flower: Flower, u: number): void {
+    if (!flower.faded.length) { // colours of its own, as the fresh ones are shared
+      const own = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+      flower.mesh.traverse((part) => {
+        if (!(part instanceof THREE.Mesh)) return;
+        const shared = part.material as THREE.MeshStandardMaterial;
+        if (!own.has(shared)) own.set(shared, shared.clone());
+        part.material = own.get(shared)!;
+      });
+      flower.faded = [...own.values()].map((material) => ({ material, fresh: material.color.clone() }));
+    }
+    const droop = smooth(clamp01(u / 0.6));
+    for (const { material, fresh } of flower.faded) material.color.lerpColors(fresh, WILTED, droop);
+    flower.head.rotation.z = droop * 1.9 * flower.lean;
+    flower.head.scale.setScalar(1 - droop * 0.3);
+    flower.mesh.rotation.z = droop * 0.55 * flower.lean;
   }
   breeze(): void {
     this.gust = 1;
@@ -169,11 +237,12 @@ export class Island {
     });
     this.blossoms = this.blossoms.filter((one) => {
       one.age += dt;
-      const grow = clamp01(one.age / 0.35), fade = clamp01((16 - one.age) / 1.5);
+      const grow = clamp01(one.age / 0.35), wilted = clamp01((one.age - one.stands) / WILT_S);
+      if (wilted > 0) this.wilt(one, wilted);
       const over = 1 + Math.sin(grow * Math.PI) * 0.35;
-      one.mesh.scale.setScalar(Math.max(0.01, grow * over * fade * 1.15));
-      if (one.age < 16) return true;
-      this.root.remove(one.mesh);
+      one.mesh.scale.setScalar(Math.max(0.01, grow * over * smooth(clamp01((1 - wilted) / 0.35)) * 1.15));
+      if (wilted < 1) return true;
+      this.pick(one);
       return false;
     });
   }

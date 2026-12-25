@@ -14,5 +14,7 @@ spec when the design changes.
 - After any change to keys, state or the ways out, run `npm test`, `npm run typecheck` and
   `npm run storm`. The README has the switches for a machine with no screen.
 - The preview check: `node tests/browser.mjs URL CHROMIUM`. For Ord also `node tests/storm.mjs words`.
+- Weather: `KNATTRA_WEATHER=aska` (moln, regn, hagel, aska, sno) brings one at once; in the preview `?weather=aska`.
+- Run `tests/storm.mjs` alone: a second window takes the keyboard focus.
 - A new word needs a line in `app/shared/content.ts`, a model in `app/renderer/world/words.ts` and a voice
   file; `npm test` says which is missing. `npm run models` shows every picture.

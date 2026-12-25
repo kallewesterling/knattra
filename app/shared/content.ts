@@ -131,3 +131,7 @@ export const SOUNDS: { id: string; prompt: string }[] = [
   { id: 'ljud-gris', prompt: 'two soft pig oinks, clean, close, no background' },
   { id: 'ljud-hast', prompt: 'one gentle horse whinny, clean, close, no background' },
 ];
+
+/** What can visit instead of the sun: clouds, rain, hail, thunder and, in winter, snowfall. */
+export const WEATHERS = ['moln', 'regn', 'hagel', 'aska', 'sno'] as const;
+export type WeatherName = (typeof WEATHERS)[number];

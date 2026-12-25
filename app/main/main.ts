@@ -122,7 +122,7 @@ function createWindow(): void {
       // Sound must be ready for the first key press.
       autoplayPolicy: 'no-user-gesture-required',
       backgroundThrottling: false,
-      additionalArguments: [`--time-scale=${timeScale}`],
+      additionalArguments: [`--time-scale=${timeScale}`, `--weather=${process.env.KNATTRA_WEATHER ?? ''}`],
     },
   });
 

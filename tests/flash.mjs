@@ -8,13 +8,15 @@ import { chromium } from 'playwright-core';
 
 const [url, executablePath] = process.argv.slice(2);
 const browser = await chromium.launch({ executablePath, args: ['--use-angle=gl', '--ignore-gpu-blocklist'] });
-async function check(scene, season) {
+async function check(scene, season, weather) {
   const page = await (await browser.newContext({ viewport: { width: 1536, height: 960 } })).newPage();
   await page.addInitScript((s) => localStorage.setItem('settings', s), JSON.stringify({ scene, season, minutes: 5 }));
-  await page.goto(`${url}?speed=30`); // the sun sets after 10 s and is down after 13
+  // Without a weather the sun sets after 10 s and is down after 13. With one the clock is real:
+  // clouds gather for 10 s, rain begins, and lightning comes at about 20 s and then every 14 to 26 s.
+  await page.goto(weather ? `${url}?weather=${weather}` : `${url}?speed=30`);
   await page.waitForSelector('[data-ready]');
   await page.click('#setup .start');
-  const result = page.evaluate(() => new Promise((done) => {
+  const result = page.evaluate((ms) => new Promise((done) => {
     const [w, h] = [24, 15], n = w * h, canvas = document.querySelector('canvas');
     const small = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true });
     const linear = (c) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -42,21 +44,22 @@ async function check(scene, season) {
       });
       worst = Math.max(worst, flashing / n);
       frames++;
-      if (now - start < 16000) requestAnimationFrame(look);
+      if (now - start < ms) requestAnimationFrame(look);
       else done({ worst, frames, biggest });
     };
     requestAnimationFrame(look);
-  }));
+  }), weather ? 40000 : 16000);
   let ended = false;
   result.finally(() => (ended = true)).catch(() => {});
   const keys = ['Space', 'Enter', 'Backspace', ...'QWERTYUIOPASDFGHJKLZCBNM'.split('').map((k) => `Key${k}`), 'Digit1', 'Digit9', 'Digit0', 'KeyX', 'Comma', 'Period', 'Minus', 'Tab', 'ArrowLeft', 'ShiftLeft'];
   for (let i = 0; !ended; i++) await page.keyboard.press(keys[(i * 7) % keys.length], { delay: 8 }).catch(() => {});
   const { worst, frames, biggest } = await result;
-  console.log(`${scene}, ${season}: ${frames} frames, at most ${biggest} flashes a second in one square, ` +
+  console.log(`${scene}, ${season}${weather ? `, ${weather}` : ''}: ${frames} frames, at most ${biggest} flashes a second in one square, ` +
     `${(worst * 100).toFixed(1)} % of the screen over three`);
   assert.ok(frames > 300, 'too few frames to judge');
   assert.ok(worst < 0.1, `${scene} flashes`);
 }
-await Promise.all([['hagen', 'sommar'], ['hagen', 'vinter'], ['havet', 'sommar'], ['vagen', 'host'], ['speldosan', 'sommar'], ['ord', 'vinter'], ['ord', 'sommar']]
-  .map((one) => check(...one)));
+const all = (...list) => Promise.all(list.map((one) => check(...one)));
+await all(['hagen', 'sommar'], ['hagen', 'vinter'], ['havet', 'sommar'], ['vagen', 'host'], ['speldosan', 'sommar'], ['ord', 'vinter'], ['ord', 'sommar']);
+await all(['hagen', 'sommar', 'aska'], ['speldosan', 'host', 'aska'], ['ord', 'sommar', 'hagel'], ['hagen', 'vinter', 'sno']);
 await browser.close();
