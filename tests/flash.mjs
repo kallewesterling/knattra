@@ -51,7 +51,7 @@ async function check(scene, season, weather, look, spin) {
   }), weather ? 40000 : 16000);
   let ended = false;
   // A small hand that sweeps back and forth, or on and on, with or without keys.
-  const sweep = async () => { for (let i = 0; !ended; i++) { await page.mouse.wheel(spin === 'fram' || i % 40 < 20 ? 120 : -120, 0).catch(() => {}); await page.waitForTimeout(30).catch(() => {}); } };
+  const sweep = async () => { for (let i = 0; !ended; i++) { const by = (every) => (i % every < every / 2 ? -120 : 120); await page.mouse.wheel(spin === 'upp' ? 0 : spin === 'fram' ? 120 : by(40), spin === 'fram' ? 0 : by(140)).catch(() => {}); await page.waitForTimeout(30).catch(() => {}); } };
   if (spin) void sweep();
   result.finally(() => (ended = true)).catch(() => {});
   const keys = ['Space', 'Enter', 'Backspace', ...'QWERTYUIOPASDFGHJKLZCBNM'.split('').map((k) => `Key${k}`), 'Digit1', 'Digit9', 'Digit0', 'KeyX', 'Comma', 'Period', 'Minus', 'Tab', 'ArrowLeft', 'ShiftLeft'];
@@ -77,6 +77,8 @@ if (!only || only === 'filt') {
 }
 if (!only || only === 'vrid') {
   await all(['hagen', 'sommar', '', 'animerad', 'fram'], ['vagen', 'host', '', 'animerad', 'fram'], ['ord', 'vinter', '', 'animerad', 'fram'], ['speldosan', 'sommar', '', 'animerad', 'fram']);
-  await all(['hagen', 'sommar', '', 'filt', 'fram'], ['havet', 'sommar', '', 'filt', 'fram'], ['hagen', 'vinter', '', 'filt', 'back']);
+  await all(['hagen', 'sommar', '', 'animerad', 'upp'], ['hagen', 'vinter', '', 'animerad', 'back'], ['vagen', 'host', '', 'animerad', 'upp'], ['havet', 'sommar', '', 'animerad', 'back']);
+  await all(['hagen', 'sommar', '', 'filt', 'fram'], ['havet', 'sommar', '', 'filt', 'fram']);
+  await all(['hagen', 'vinter', '', 'filt', 'back'], ['vagen', 'host', '', 'filt', 'upp']);
 }
 await browser.close();

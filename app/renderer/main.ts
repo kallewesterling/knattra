@@ -132,6 +132,7 @@ function move(now: number): void {
   stage.gloom = weather?.gloom ?? 0;
   stage.light(time);
   scene.root.rotation.y = turn.angle;
+  stage.tilt(turn.tilt);
   const sky = scene.root.getObjectByName('sky');
   if (sky) sky.rotation.y = -turn.angle;
 }
@@ -163,10 +164,10 @@ function grab(): void {
 addEventListener('mousemove', (event) => {
   grab();
   // In the menu the pointer has other things to do, so there the world is dragged.
-  if (turns() && (state !== 'setup' || (event.buttons && event.target instanceof HTMLCanvasElement))) turn.push(event.movementX);
+  if (turns() && (state !== 'setup' || (event.buttons && event.target instanceof HTMLCanvasElement))) turn.push(event.movementX, event.movementY);
 });
 addEventListener('wheel', (event) => {
-  if (turns() && (state !== 'setup' || event.target instanceof HTMLCanvasElement)) turn.push(-event.deltaX);
+  if (turns() && (state !== 'setup' || event.target instanceof HTMLCanvasElement)) turn.push(-event.deltaX, -event.deltaY);
 }, { passive: true });
 
 // While locked, every key is cancelled so that Chromium does nothing with it.

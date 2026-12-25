@@ -20,6 +20,9 @@ const SEA: Light[] = [
   { top: '#17305c', bottom: '#10233f', sun: '#9fc0f0', sunPower: 0.6, fill: 0.8, angle: 0.4 },
 ];
 
+/** The ordinary view: how high and far away the eye is, and the height it looks at. */
+const VIEW = { y: 6.4, z: 18.5, at: 1.75 };
+
 export class Stage {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
@@ -85,8 +88,7 @@ export class Stage {
       fragmentShader: 'uniform float shown; void main() { float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(1.0, 0.96, 0.82, shown * smoothstep(0.5, 0.2, d)); }',
     }));
     this.scene.add(backdrop, this.stars, this.sun, this.sun.target, this.fill);
-    this.camera.position.set(0, 6.4, 18.5);
-    this.camera.lookAt(0, 1.75, 0);
+    this.tilt(0);
     addEventListener('resize', () => this.resize());
     this.resize();
     this.light(1);
@@ -156,6 +158,14 @@ export class Stage {
       this.renderer.setRenderTarget(null);
       this.renderer.render(this.scene, this.camera);
     }
+  }
+  /** Goes up and over the world by this angle, always looking at its middle. */
+  tilt(angle: number): void {
+    const up = Math.atan2(VIEW.y - VIEW.at, VIEW.z) + angle, far = Math.hypot(VIEW.y - VIEW.at, VIEW.z) * (1 + Math.sin(angle) * 0.2); // room for all of the island
+    // From above the ground is in the middle, not the heads of the animals.
+    const at = VIEW.at * Math.cos(angle);
+    this.camera.position.set(0, at + Math.sin(up) * far, Math.cos(up) * far);
+    this.camera.lookAt(0, at, 0);
   }
   /** `left` pixels are behind a panel. */
   aside(left: number, atOnce = false): void {
