@@ -169,11 +169,21 @@ async function record() {
   });
   await page.waitForTimeout(1500); // it plays the line back
   const mine = await length('say-tupp');
-  await page.evaluate(() => { const button = document.querySelector('.recorder .start'); button.click(); button.click(); });
-  await page.waitForSelector('.recorder .recording');
-  await page.evaluate(() => document.querySelector('.recorder .start').click()); // stopped at once
-  await page.waitForFunction(() => !document.querySelector('.recorder .start').disabled);
+  await page.evaluate(() => new Promise((done) => {
+    const button = document.querySelector('.recorder .start');
+    // Stopped at once, from inside the page: from here it takes long enough to catch a beep on a slow computer.
+    new MutationObserver((_, observer) => {
+      if (!button.classList.contains('recording')) return;
+      observer.disconnect();
+      button.click();
+      done();
+    }).observe(button, { attributeFilter: ['class'] });
+    button.click();
+    button.click();
+  }));
+  await page.waitForSelector('.recorder .start:not(.recording, :disabled)'); // neither recording nor saving
   assert.equal(await length('say-tupp'), mine, 'an empty recording replaced the good one');
+  assert.match(await page.textContent('.recorder .message'), /hördes ingenting/, 'nobody is told that the recording was empty');
   assert.deepEqual(await page.evaluate(() => window.microphones.map((one) => one.active)), [false], 'a microphone is still on');
   // The eight seconds belong to one recording.
   await page.click('text=Nästa');
