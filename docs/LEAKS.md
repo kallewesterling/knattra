@@ -2,15 +2,13 @@
 
 `npm run leaks` tries each shortcut on the locked app with a virtual keyboard in the kernel, so the
 desktop cannot tell it from a real one. Run it again after any system upgrade.
-> **To run again.** The lock script was rewritten on 2026-12-25 after these results: the shortcuts now go before the
-> pointers, names are quoted, touchscreens and tablets are switched off, and `restore` ends a lock that is held. That
-> has been tried only against a pretend desktop (`tests/helper.test.ts`).
 
 Results: **held** (nothing happened), **leaked** (say what happened), or **–** (not tried).
 
 ## Linux, Hyprland (ThinkPad 21CG, Omarchy)
 
-2026-12-25, Hyprland 0.57.2, Electron 45. A control press of a volume key before locking did change
+2026-12-25, with the rewritten lock script, Hyprland 0.57.2, Electron 45, started from the code and not from the
+downloaded app. A control press of a volume key before locking did change
 the volume, so the test can see a leak.
 
 | Try | Result |
@@ -37,11 +35,11 @@ Shortcuts, keymap, layout, volume, mute, pointer and notifications were as befor
 
 | After | Restored in |
 |---|---|
-| Exit word, then Escape in the dark | 0.3 s after Escape; locked until then |
+| Exit word, then Escape in the dark | 0.4 s after Escape; locked until then |
 | Exit word twice | 0.3 s |
 | Two-key hold | 0.1 s |
-| App crash (SIGSEGV) | 1.6 s |
-| `kill -9` on the app | 0.3 s |
+| App crash (SIGSEGV) | 1.9 s |
+| `kill -9` on the app | 0.4 s |
 | `kill -9` on the lock script | 0.3 s, and the app goes back to the start panel |
 | Hyprland config reload during play | locks again within about a second; 0.3 s after the exit word twice |
 | Emergency key | 0.1 s |
