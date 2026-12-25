@@ -4,8 +4,12 @@ Start with the newest entry in the devlog, then the dossier and the spec. They a
 `CLAUDETE/knattra/` in the Longhi-Westerling vault (`~/vaults/` on herdr, `~/Documents/` on the laptop). Add a devlog entry for each session, and change the
 spec when the design changes.
 
-- The GitHub repository, `kallewesterling/knattra`, is private. Do not make it public unless Kalle asks.
-  The browser version is public at westerling.nu/knattra. Run `pages.yml` only when Kalle asks for it.
+- The GitHub repository, `kallewesterling/knattra`, is public, with its issues, comments and build logs: keep
+  personal details and keys out of all of them. The browser version is at westerling.nu/knattra. Run `pages.yml`
+  only when Kalle asks for it.
+- Limits on the repository: `main` takes pull requests (admins may push) and its history cannot be rewritten; only
+  admins make `v*` tags; a published release cannot be changed; workflows may use only GitHub's own actions,
+  pinned to a full commit.
 - The app is safe for a child only on a system whose table in `docs/LEAKS.md` is filled in.
 - After any change to `lock/` or `app/main/lock.ts`, run `npm run leaks` on the laptop. It takes over
   the screen, so say so first.

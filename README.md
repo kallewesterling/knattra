@@ -56,8 +56,7 @@ right corner opens the start panel. The start panel says that the whole toy is t
 
 ## On the web
 
-The browser version is published at <https://westerling.nu/knattra/>, open to anyone, while this
-repository stays private. A push does not change the site. To publish what is on `main`:
+The browser version is published at <https://westerling.nu/knattra/>, open to anyone. A push does not change the site. To publish what is on `main`:
 
 ```
 gh workflow run pages.yml
