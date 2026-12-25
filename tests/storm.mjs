@@ -10,8 +10,8 @@ import { _electron } from 'playwright-core';
 const EVENTS = 100_000;
 const extra = process.env.KNATTRA_ELECTRON_ARGS?.split(' ') ?? [];
 const profile = mkdtempSync(join(homedir(), '.cache/knattra-test-'));
-// KNATTRA_SCENE picks the scene: hagen, havet, vagen, speldosan or ord.
-writeFileSync(join(profile, 'settings.json'), JSON.stringify({ scene: process.env.KNATTRA_SCENE ?? 'hagen' }));
+// KNATTRA_SCENE picks the scene: hagen, havet, vagen, speldosan or ord. KNATTRA_LOOK=filt is the felt world.
+writeFileSync(join(profile, 'settings.json'), JSON.stringify({ scene: process.env.KNATTRA_SCENE ?? 'hagen', look: process.env.KNATTRA_LOOK }));
 process.on('exit', () => rmSync(profile, { recursive: true, force: true }));
 const launch = async (...more) => {
   const app = await _electron.launch({ args: [...extra, ...more, `--user-data-dir=${profile}`, '.'], env: { ...process.env, KNATTRA_NO_LOCK: '1' } });
@@ -139,6 +139,7 @@ async function record() {
   const { app, page } = await launch('--use-fake-device-for-media-stream');
   const recorded = () => page.evaluate(() => window.knattra.recorded());
   const length = (id) => page.evaluate(async (id) => (await window.knattra.clip(id))?.byteLength ?? 0, id);
+  await page.click('text=Fler val');
   await page.click('text=Spela in egna röster');
   const builtIn = await length('say-tupp');
   await page.click('.recorder .start');
@@ -158,7 +159,7 @@ async function record() {
 /** In Ord a letter brings its next word each time, and keys without a letter never say a word again. */
 async function words() {
   const { app, page } = await launch();
-  await page.click('text=Bilder och ord');
+  await page.click('.cards label:has-text("Ord")');
   await page.evaluate(() => {
     window.spoken = [];
     const start = AudioBufferSourceNode.prototype.start;
@@ -217,6 +218,8 @@ async function storm() {
         modifiers: modifiers.filter(() => random() < 0.3),
       });
       if (i % 100 === 0) await new Promise((done) => setTimeout(done, 10));
+      // Let the page catch up: a queue that only grows would measure this test, not the app.
+      if (i % 1000 === 0) await page.executeJavaScript('0');
     }
   }, [seed, count]);
 
@@ -227,9 +230,9 @@ async function storm() {
   const after = await heap();
   const result = await page.evaluate(() => ({
     state: document.body.dataset.state, sameLoad: window.sameLoad, zoom: devicePixelRatio,
-    frames: window.frames_.length, slowest: Math.max(...window.frames_.slice(5)),
+    frames: window.frames_.length, slowest: Math.max(...window.frames_.slice(5)), when: window.frames_.indexOf(Math.max(...window.frames_.slice(5))),
   }));
-  console.log(`  ${EVENTS} events, ${result.frames} frames, slowest ${result.slowest.toFixed(0)} ms, ` +
+  console.log(`  ${EVENTS} events, ${result.frames} frames, slowest ${result.slowest.toFixed(0)} ms (number ${result.when}), ` +
     `memory ${before.toFixed(0)} -> ${after.toFixed(0)} MB`);
   assert.equal(result.state, 'play');
   assert.equal(result.sameLoad, true, 'the page was reloaded');

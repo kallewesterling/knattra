@@ -1,6 +1,9 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Season } from '../../shared/content';
+import { isFelt } from './felt';
 import { ball, block, C, clamp01, dice, drum, group, mat, put, rod, smooth } from './kit';
+import { knit, sew } from './seams';
 
 // The herdr pasture's floating island, rounder and wider, with everything a child is meant to
 // follow kept off it: the ground stays plain (rule V8).
@@ -38,8 +41,46 @@ const WILT_S = 4;
 const MAX_FLOWERS = 22;
 /** This many flowers later a spot may be used again. */
 const REMEMBER = 30;
+/** Six petals in one, as a meadow full of flowers is many things to draw. */
+const PETALS = sew(mergeGeometries(Array.from({ length: 6 }, (_, i) =>
+  new THREE.SphereGeometry(1, 16, 12).scale(0.15, 0.09, 0.15).translate(Math.cos((i * Math.PI) / 3) * 0.19, 0, Math.sin((i * Math.PI) / 3) * 0.19))), 'rod', [0.1, 0, 0]);
 const WILTED = new THREE.Color('#9a7a4c');
-interface Flower { mesh: THREE.Group; head: THREE.Group; age: number; stands: number; lean: number; faded: { material: THREE.MeshStandardMaterial; fresh: THREE.Color }[] }
+interface Flower { mesh: THREE.Group; head: THREE.Group; age: number; stands: number; lean: number; step: number; fresh: Map<THREE.Mesh, THREE.Color> }
+
+/** For the felt world: sheets cut with scissors on the meadow, and tufts of broad felt leaves. */
+function felted(grass: string, tuft: string, parts: IslandParts): THREE.Group {
+  const roll = dice(8), made = new THREE.Group();
+  const cloth = (h: number, s: number, l: number): THREE.MeshStandardMaterial =>
+    new THREE.MeshStandardMaterial({ color: new THREE.Color(grass).offsetHSL(h, s, l), roughness: 1 });
+  const sheets = [cloth(-0.03, 0.02, -0.07), cloth(0.05, -0.08, -0.12), cloth(-0.05, 0.05, 0.03)];
+  const spots: [number, number, number, number][] = parts.road ? [[-6, 6, 2.6, 0.7], [5.4, 6.1, 3, 0.7]]
+    : [[-5.4, 5, 3.4, 1.5], [5.2, 4.9, 3.6, 1.6], [0.2, 5.9, 3, 1], [-1.5, -3.6, 4, 1.3], [8.4, 0.4, 2, 1.7], [-8.6, 1.6, 1.9, 1.7]];
+  spots.forEach(([x, z, w, d], i) => {
+    const edge = Array.from({ length: 11 }, (_, n) => {
+      const a = (n / 11) * Math.PI * 2, r = roll(0.82, 1.12);
+      return new THREE.Vector2(Math.cos(a) * w * r, Math.sin(a) * d * r);
+    });
+    const shape = new THREE.Shape().splineThru([...edge, edge[0]!.clone()]);
+    const sheet = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.02, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 3, curveSegments: 60 }), sheets[i % 3]);
+    sheet.receiveShadow = true;
+    made.add(put(sheet, [x, 0.02 + (i % 3) * 0.012, z], [-Math.PI / 2, 0, 0]));
+  });
+  const leaf = new THREE.Shape().moveTo(-0.13, 0).quadraticCurveTo(-0.2, 0.4, 0.06, 0.85).quadraticCurveTo(0.2, 0.4, 0.13, 0).closePath();
+  const blade = new THREE.ExtrudeGeometry(leaf, { depth: 0.03, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 3, curveSegments: 10 });
+  const greens = [cloth(0.02, 0, -0.14), cloth(-0.04, 0.05, -0.05), new THREE.MeshStandardMaterial({ color: tuft, roughness: 1 })];
+  const places: [number, number][] = parts.road ? [[-8, 5.4], [-3, 6.4], [2.2, 6.5], [7.4, 5.3], [-9.9, -0.6], [9.6, -1.6]]
+    : [[-8, 4.6], [-6.4, 5.4], [-1.6, 6.3], [1.6, 6.5], [6.2, 5.5], [8.1, 4.5], [-9.9, 1.6], [9.9, 0.4], [-3.8, -4.4], [1.9, -4.6], [8.8, -1.9]];
+  places.forEach(([x, z], i) => {
+    const bunch = put(new THREE.Group(), [x, 0, z], [0, roll(-0.3, 0.3), 0], roll(0.75, 1.05));
+    for (let n = 0; n < 5; n++) {
+      const one = put(new THREE.Mesh(blade, greens[i % 3]), [(n - 2) * 0.17, 0, (n % 2) * 0.1], [-0.12, 0, (2 - n) * 0.26], n === 2 ? 1 : 0.8);
+      one.castShadow = one.receiveShadow = true;
+      bunch.add(one);
+    }
+    made.add(bunch);
+  });
+  return made;
+}
 
 export interface IslandParts { pond?: boolean; hut?: boolean; road?: boolean }
 export const HUT_DOOR = new THREE.Vector3(-7.4, 0, -3.1);
@@ -55,6 +96,9 @@ export class Island {
   /** Round places where a flower would not be seen. */
   private taken: { x: number; z: number; r: number }[] = [];
   private road = false;
+  private tufts: THREE.Object3D;
+  /** The felt meadow, made the first time it is seen. */
+  private cut: THREE.Group | (() => THREE.Group);
   private t = 0;
   private gust = 0;
   private flowerColors: string[];
@@ -67,7 +111,7 @@ export class Island {
     this.flowerColors = look.flowers.length ? look.flowers : ['#bfe3f5', '#ffffff', '#dcecf6'];
     const wide = new THREE.Group();
     wide.scale.set(1.18, 1, 0.8);
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(9.6, 9.3, 1, 72), new THREE.MeshStandardMaterial({ color: look.grass, roughness: 0.95 }));
+    const top = new THREE.Mesh(sew(new THREE.CylinderGeometry(9.6, 9.3, 1, 72), 'meadow', [9.2, 0, 0]), new THREE.MeshStandardMaterial({ color: look.grass, roughness: 0.95 }));
     top.position.y = -0.5;
     top.receiveShadow = true;
     const lip = new THREE.Mesh(new THREE.TorusGeometry(9.35, 0.42, 14, 80), top.material);
@@ -87,6 +131,8 @@ export class Island {
       tufts.setMatrixAt(i, spot.matrix);
     }
     this.root.add(tufts);
+    this.tufts = tufts;
+    this.cut = () => felted(look.grass, look.tuft, parts);
     const petals = new THREE.SphereGeometry(0.085, 10, 8);
     for (const color of look.flowers) {
       const patch = new THREE.InstancedMesh(petals, mat(color), 16);
@@ -115,7 +161,7 @@ export class Island {
     if (parts.hut) {
       const hut = put(group(block('#d9534f', [2.3, 1.7, 1.9], [0, 0.85, 0], 0.1), block('#d9534f', [1.45, 1.45, 1.86], [0, 1.6, 0], 0.05, [0, 0, Math.PI / 4]), block('#3a2a22', [0.75, 1.15, 0.1], [0, 0.6, 0.93], 0.06),
         block(C.white, [0.5, 0.45, 0.08], [0.78, 1.05, 0.94], 0.04), block(C.white, [0.5, 0.45, 0.08], [-0.78, 1.05, 0.94], 0.04)), [-7.9, 0, -4.1], [0, 0.4, 0]);
-      for (const side of [-1, 1]) hut.add(block(season === 'vinter' ? '#ffffff' : '#5d4a45', [1.65, 0.16, 2.35], [side * 0.62, 2.05, 0], 0.07, [0, 0, -side * 0.68]));
+      for (const side of [-1, 1]) hut.add(knit(block(season === 'vinter' ? '#ffffff' : '#5d4a45', [1.65, 0.16, 2.35], [side * 0.62, 2.05, 0], 0.07, [0, 0, -side * 0.68]), [1.65, 0.16, 2.35]));
       hut.scale.setScalar(1.15);
       this.root.add(hut);
     }
@@ -141,7 +187,9 @@ export class Island {
       put(cloud, [-16 + i * 9.5, 5.6 + (i % 2) * 1.5, -13 - (i % 2) * 2], [0, 0, 0], 0.95);
       this.clouds.push(cloud);
     }
-    this.root.add(...this.clouds);
+    const sky = new THREE.Group(); // Stage keeps it still when the world turns
+    sky.name = 'sky';
+    this.root.add(sky.add(...this.clouds));
     if (season !== 'sommar') {
       for (let i = 0; i < (season === 'vinter' ? 46 : 12); i++) {
         const flake = season === 'vinter' ? ball('#ffffff', 0.07) : ball(look.leaves[i % 3]!, [0.16, 0.03, 0.11]);
@@ -185,33 +233,28 @@ export class Island {
   blossom(at: THREE.Vector3): void {
     const { x, z } = this.spot(at);
     const color = this.flowerColors[Math.floor(Math.random() * this.flowerColors.length)]!;
-    const petals = Array.from({ length: 6 }, (_, i) => ball(color, [0.15, 0.09, 0.15], [Math.cos((i * Math.PI) / 3) * 0.19, 0, Math.sin((i * Math.PI) / 3) * 0.19]));
-    const head = put(group(ball(C.yellow, [0.14, 0.12, 0.14], [0, 0.03, 0]), ...petals), [0, 0.62, 0]);
+    const petals = new THREE.Mesh(PETALS, mat(color));
+    petals.castShadow = petals.receiveShadow = true;
+    const head = put(group(ball(C.yellow, [0.14, 0.12, 0.14], [0, 0.03, 0]), petals), [0, 0.62, 0]);
     const mesh = put(group(rod(C.grassDark, 0.04, 0.6, [0, 0.3, 0]), head), [x, 0, z], [0.45, 0, 0], 0.01);
     this.root.add(mesh);
-    this.blossoms.push({ mesh, head, age: 0, stands: STAND_S[0] + Math.random() * (STAND_S[1] - STAND_S[0]), lean: Math.random() < 0.5 ? -1 : 1, faded: [] });
+    this.blossoms.push({ mesh, head, age: 0, stands: STAND_S[0] + Math.random() * (STAND_S[1] - STAND_S[0]), lean: Math.random() < 0.5 ? -1 : 1, step: 0, fresh: new Map() });
     const standing = this.blossoms.filter((one) => one.age < one.stands);
     if (standing.length > MAX_FLOWERS) standing[0]!.stands = standing[0]!.age;
-    if (this.blossoms.length > MAX_FLOWERS * 2) this.pick(this.blossoms.shift()!);
-  }
-  private pick(flower: Flower): void {
-    this.root.remove(flower.mesh);
-    for (const { material } of flower.faded) material.dispose();
+    if (this.blossoms.length > MAX_FLOWERS * 2) this.root.remove(this.blossoms.shift()!.mesh);
   }
   /** `u` runs from 0, fresh, to 1, gone. */
   private wilt(flower: Flower, u: number): void {
-    if (!flower.faded.length) { // colours of its own, as the fresh ones are shared
-      const own = new Map<THREE.Material, THREE.MeshStandardMaterial>();
-      flower.mesh.traverse((part) => {
-        if (!(part instanceof THREE.Mesh)) return;
-        const shared = part.material as THREE.MeshStandardMaterial;
-        if (!own.has(shared)) own.set(shared, shared.clone());
-        part.material = own.get(shared)!;
-      });
-      flower.faded = [...own.values()].map((material) => ({ material, fresh: material.color.clone() }));
-    }
+    if (!flower.fresh.size) flower.mesh.traverse((part) => {
+      if (part instanceof THREE.Mesh) flower.fresh.set(part, (part.material as THREE.MeshStandardMaterial).color.clone());
+    });
     const droop = smooth(clamp01(u / 0.6));
-    for (const { material, fresh } of flower.faded) material.color.lerpColors(fresh, WILTED, droop);
+    // A few shared shades: a new material for every flower is far too slow in a storm of keys.
+    const step = Math.ceil(droop * 8);
+    if (step !== flower.step) {
+      flower.step = step;
+      for (const [part, fresh] of flower.fresh) part.material = mat(`#${fresh.clone().lerp(WILTED, step / 8).getHexString()}`);
+    }
     flower.head.rotation.z = droop * 1.9 * flower.lean;
     flower.head.scale.setScalar(1 - droop * 0.3);
     flower.mesh.rotation.z = droop * 0.55 * flower.lean;
@@ -220,6 +263,9 @@ export class Island {
     this.gust = 1;
   }
   update(dt: number): void {
+    if (isFelt() && typeof this.cut === 'function') this.root.add((this.cut = this.cut()));
+    if (typeof this.cut !== 'function') this.cut.visible = isFelt();
+    this.tufts.visible = !isFelt();
     this.t += dt;
     this.gust = Math.max(0, this.gust - dt / 3.5);
     const wind = Math.sin(this.gust * Math.PI);
@@ -242,7 +288,7 @@ export class Island {
       const over = 1 + Math.sin(grow * Math.PI) * 0.35;
       one.mesh.scale.setScalar(Math.max(0.01, grow * over * smooth(clamp01((1 - wilted) / 0.35)) * 1.15));
       if (wilted < 1) return true;
-      this.pick(one);
+      this.root.remove(one.mesh);
       return false;
     });
   }

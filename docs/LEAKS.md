@@ -17,10 +17,11 @@ the volume, so the test can see a leak.
 | Both Ctrl keys (layout switch) | held |
 | Volume, brightness, media and touchpad keys, Print Screen, the power key as a key press | held |
 | Mouse movement | held |
+| With "Vrid världen med styrplattan" on: a virtual touchpad that moves, clicks and scrolls, also just after Escape | reaches nothing outside the app; other pointers stay off |
 | A notification from before the lock, and a normal one during it | not shown |
 | An urgent notification during the lock | shown for a second at most, then kept in the history |
 | Emergency key: Ctrl+Alt+Shift+Escape, three seconds | works, and not before the time is up |
-| The real touchpad, with swipes of three and four fingers | – (switched off the same way as the test mouse) |
+| The real touchpad, with swipes of three and four fingers | – (switched off the same way as the test mouse, unless the choice above is on: then swipes set up in Hyprland would work. This computer has none) |
 | Closing the lid, holding the power button | – (cannot be blocked; spec §7.3) |
 | A mouse plugged in during play | – (it is not switched off, but clicks do nothing in the app) |
 

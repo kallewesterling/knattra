@@ -1,5 +1,5 @@
 import { MINUTES, type Settings } from '../../shared/settings';
-import { SCENES, SEASONS } from '../../shared/content';
+import { LOOKS, SCENES, SEASONS, SKIES } from '../../shared/content';
 import type { Bridge, LockStatus } from '../../shared/messages';
 import type { AudioEngine } from '../core/audio';
 import { Recorder } from './recorder';
@@ -11,9 +11,20 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial
   return made;
 }
 
-/** The adult's panel. Every choice is saved at once and shows in the world behind it. */
+const PICTURES: Record<string, string> = {
+  hagen: '🐮', havet: '🐠', vagen: '🚗', speldosan: '🎵', ord: '🔤',
+  vaxlande: '🌦️', sol: '☀️', moln: '☁️', regn: '🌧️', hagel: '🧊', aska: '⛈️', sno: '❄️',
+};
+type Choice = 'scene' | 'season' | 'look' | 'weather' | 'minutes';
+type Switch = 'voice' | 'letterSounds' | 'calm' | 'lively' | 'trackpad';
+
+/** The adult's panel, beside the world. Every choice is saved at once and shows in the world. */
 export class Setup {
+  private panel = document.querySelector<HTMLElement>('#setup')!;
   private notice = el('p', { className: 'notice', hidden: true });
+  private about = el('p', { className: 'about' });
+  /** What a scene under water has no use for. */
+  private above: HTMLFieldSetElement[];
 
   constructor(private bridge: Bridge, audio: AudioEngine, private settings: Settings, private changed: () => void) {
     const start = el('button', { type: 'button', className: 'start', textContent: 'Starta' });
@@ -33,21 +44,36 @@ export class Setup {
       volumeText.textContent = `${volume.value} %`;
       this.set('volume', Number(volume.value));
     });
+    const names = (from: Record<string, string>) => Object.entries(from).map(([value, name]) => ({ value, name }));
+    this.above = [this.choice('season', 'Årstid', names(SEASONS)), this.choice('weather', 'Väder', names(SKIES))];
 
-    document.querySelector('#setup')!.append(
-      el('h1', {}, 'Knattra'),
-      this.notice,
-      this.choice('scene', 'Vad ska vi leka?', Object.entries(SCENES).map(([value, { name, about }]) => ({ value, name, about })), 'cards'),
-      el('div', { className: 'pair' },
-        this.choice('season', 'Årstid', Object.entries(SEASONS).map(([value, name]) => ({ value, name }))),
-        this.choice('minutes', 'Solen går ner efter', MINUTES.map((value) => ({ value, name: value ? `${value} min` : 'Aldrig' })))),
-      el('div', { className: 'pair' },
-        el('label', { className: 'slider' }, el('span', {}, 'Ljudstyrka när det är låst'), volume, volumeText),
-        el('div', { className: 'switches' }, this.toggle('voice', 'Rösten säger orden'), this.toggle('letterSounds', 'Bokstavsljud i Ord (från tre år)'), this.toggle('lively', 'Häng med när många tangenter trycks'), this.toggle('calm', 'Enklare bild för långsam dator'))),
-      start,
-      el('p', { className: 'exits' }, 'Lås och lås upp: håll ', el('b', {}, 'Q'), ' och ', el('b', {}, 'P'), ' i två sekunder. Avsluta: skriv ', el('b', {}, 'vuxen'), ', sedan ', el('b', {}, 'Esc'), '.'),
-      el('div', { className: 'links' }, record, quit),
+    this.panel.append(
+      el('div', { className: 'choices' },
+        el('h1', {}, 'Knattra'),
+        this.notice,
+        el('section', {}, this.choice('scene', 'Vad ska vi leka?', Object.entries(SCENES).map(([value, { name }]) => ({ value, name })), 'cards'), this.about),
+        el('section', {}, el('h2', {}, 'Världen'), this.choice('look', 'Stil', names(LOOKS)), ...this.above,
+          this.toggle('trackpad', 'Vrid världen med styrplattan', 'Prova här bredvid: klicka och dra.')),
+        el('section', {}, el('h2', {}, 'Leken'),
+          this.choice('minutes', 'Solen går ner efter', MINUTES.map((value) => ({ value, name: value ? `${value} min` : 'Aldrig' }))),
+          el('label', { className: 'slider' }, el('span', {}, 'Ljudstyrka när det är låst'), volume, volumeText),
+          this.toggle('voice', 'Rösten säger orden')),
+        el('details', {}, el('summary', {}, 'Fler val'),
+          this.toggle('lively', 'Häng med när många tangenter trycks'),
+          this.toggle('letterSounds', 'Bokstavsljud i Ord', 'Från tre år.'),
+          this.toggle('calm', 'Enklare bild', 'För en långsam dator.'),
+          record)),
+      el('footer', {},
+        el('div', { className: 'go' }, start, quit),
+        el('p', { className: 'exits' }, 'Avsluta leken: skriv ', el('b', {}, 'vuxen'), ', sedan ', el('b', {}, 'Esc'), '. Till menyn: håll ', el('b', {}, 'Q'), ' och ', el('b', {}, 'P'), ' i två sekunder.')),
     );
+    this.fit();
+  }
+
+  /** How many pixels of the world the panel hides on the left. */
+  covers(): number {
+    const { right, width } = this.panel.getBoundingClientRect();
+    return width < innerWidth * 0.6 ? right : 0;
   }
 
   lock(status: LockStatus): void {
@@ -60,18 +86,25 @@ export class Setup {
   private set<K extends keyof Settings>(key: K, value: Settings[K]): void {
     this.settings[key] = value;
     this.bridge.save({ ...this.settings });
+    this.fit();
     this.changed();
   }
-  private choice(key: 'scene' | 'season' | 'minutes', title: string, options: { value: string | number; name: string; about?: string }[], look = 'row'): HTMLElement {
-    return el('fieldset', { className: look }, el('legend', {}, title), ...options.map(({ value, name, about }) => {
-      const input = el('input', { type: 'radio', name: key, checked: this.settings[key] === value });
-      input.addEventListener('change', () => this.set(key, value as never));
-      return el('label', {}, input, el('span', {}, el('b', {}, name), ...(about ? [el('small', {}, about)] : [])));
-    }));
+  private fit(): void {
+    const { scene } = this.settings;
+    this.about.textContent = `${SCENES[scene].about}.${scene === 'havet' ? ' Här nere finns varken årstider eller väder.' : ''}`;
+    for (const one of this.above) one.disabled = scene === 'havet';
   }
-  private toggle(key: 'voice' | 'letterSounds' | 'calm' | 'lively', name: string): HTMLElement {
-    const input = el('input', { type: 'checkbox', checked: this.settings[key] });
+  private choice(key: Choice, title: string, options: { value: string | number; name: string }[], look = 'row'): HTMLFieldSetElement {
+    return el('fieldset', { className: look }, el('legend', {}, title), el('div', {}, ...options.map(({ value, name }) => {
+      const input = el('input', { type: 'radio', name: key, value: String(value), checked: this.settings[key] === value });
+      input.addEventListener('change', () => this.set(key, value as never));
+      const picture = PICTURES[value];
+      return el('label', {}, input, el('span', {}, ...(picture ? [el('i', { ariaHidden: 'true' }, picture)] : []), name));
+    })));
+  }
+  private toggle(key: Switch, name: string, about?: string): HTMLElement {
+    const input = el('input', { type: 'checkbox', name: key, checked: this.settings[key] });
     input.addEventListener('change', () => this.set(key, input.checked));
-    return el('label', {}, input, el('span', {}, name));
+    return el('label', { className: 'switch' }, el('span', {}, name, ...(about ? [el('small', {}, about)] : [])), input);
   }
 }

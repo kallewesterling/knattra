@@ -35,7 +35,9 @@ each time it starts.
 | **Speldosan** | A bell rings. Space plays a whole tune, one note a press |
 | **Ord** | A moving picture, its letter and its Swedish word; up to four words a letter |
 
-Summer, autumn or winter. The sun sets after 5, 10, 15 or 20 minutes, or never. The start panel has a
+Two looks: animated, or felt and fabric filmed like stop-motion. Summer, autumn or winter. Now and then
+clouds, rain, hail, thunder or snow come for a minute or two, or one of them stays if you choose it. The
+touchpad can turn the world; that is off unless you switch it on. The sun sets after 5, 10, 15 or 20 minutes, or never. The start panel has a
 page for recording your own voice over the built-in one. Settings and recordings are kept in
 `~/.config/knattra/`.
 

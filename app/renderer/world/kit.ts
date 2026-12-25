@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { sew } from './seams';
 
 // The one palette (spec §4): calm ground, warm animals and things.
 export const C = {
@@ -19,7 +20,7 @@ export function mat(color: string): THREE.MeshStandardMaterial {
   return found;
 }
 
-const SPHERE = new THREE.SphereGeometry(1, 32, 22);
+const SPHERE = sew(new THREE.SphereGeometry(1, 32, 22), 'ball');
 const geometries = new Map<string, THREE.BufferGeometry>();
 function shared(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {
   let found = geometries.get(key);
@@ -43,23 +44,23 @@ export function ball(color: string, r: number | V3, at: V3 = [0, 0, 0], turn?: V
 }
 /** A rod with round ends, standing up. `h` is the whole height. */
 export function rod(color: string, r: number, h: number, at: V3 = [0, 0, 0], turn?: V3): THREE.Mesh {
-  return mesh(shared(`rod ${r} ${h}`, () => new THREE.CapsuleGeometry(r, Math.max(0.001, h - 2 * r), 8, 18)), color, at, turn);
+  return mesh(shared(`rod ${r} ${h}`, () => sew(new THREE.CapsuleGeometry(r, Math.max(0.001, h - 2 * r), 8, 18), 'rod', [r, 0, 0])), color, at, turn);
 }
 export function drum(color: string, top: number, bottom: number, h: number, at: V3 = [0, 0, 0], turn?: V3): THREE.Mesh {
-  return mesh(shared(`drum ${top} ${bottom} ${h}`, () => new THREE.CylinderGeometry(top, bottom, h, 36)), color, at, turn);
+  return mesh(shared(`drum ${top} ${bottom} ${h}`, () => sew(new THREE.CylinderGeometry(top, bottom, h, 36), 'drum', [top, bottom, h / 2])), color, at, turn);
 }
 export function block(color: string, size: V3, at: V3 = [0, 0, 0], round = 0.12, turn?: V3): THREE.Mesh {
   const r = Math.min(round, Math.min(...size) / 2 - 0.001);
-  return mesh(shared(`block ${size} ${r}`, () => new RoundedBoxGeometry(...size, 5, r)), color, at, turn);
+  return mesh(shared(`block ${size} ${r}`, () => sew(new RoundedBoxGeometry(...size, 5, r), 'block', [size[0] / 2, size[1] / 2, size[2] / 2])), color, at, turn);
 }
 export function hoop(color: string, r: number, tube: number, at: V3 = [0, 0, 0], turn?: V3, arc = Math.PI * 2): THREE.Mesh {
-  return mesh(shared(`hoop ${r} ${tube} ${arc}`, () => new THREE.TorusGeometry(r, tube, 14, 40, arc)), color, at, turn);
+  return mesh(shared(`hoop ${r} ${tube} ${arc}`, () => sew(new THREE.TorusGeometry(r, tube, 14, 40, arc), 'rod', [tube, 0, 0])), color, at, turn);
 }
 /** A round-ended tube through points. */
 export function tube(color: string, points: V3[], r: number): THREE.Group {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
   return group(
-    mesh(new THREE.TubeGeometry(curve, points.length * 10, r, 14), color, [0, 0, 0]),
+    mesh(sew(new THREE.TubeGeometry(curve, points.length * 10, r, 14), 'rod', [r, 0, 0]), color, [0, 0, 0]),
     ball(color, r, points[0]), ball(color, r, points.at(-1)),
   );
 }

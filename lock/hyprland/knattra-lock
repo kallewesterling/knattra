@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Keeps Hyprland away from the keyboard and touchpad while Knattra is locked (spec §7.3).
 #
-#   knattra-lock hold PID [VOLUME]  lock, and stay locked until stdin closes, then restore
+#   knattra-lock hold PID [VOLUME [touchpad]]
+#                                   lock, and stay locked until stdin closes, then restore;
+#                                   with "touchpad" that one stays on, for turning the world
 #   knattra-lock restore            put back whatever a killed lock left behind
 #   knattra-lock emergency          end the app and restore; bound to the emergency key
 #
@@ -67,6 +69,7 @@ engage() {
   local name
   # Remember each by name: one that is unplugged during play must work when it comes back.
   while read -r name; do
+    [[ $touchpad && ${name,,} == *touchpad* ]] && continue
     printf 'off+=(%q)\n' "$name" >>"$state"
     lua "hl.device({ name = '$name', enabled = false })"
   done < <(pointers)
@@ -92,7 +95,7 @@ restore() {
 }
 
 hold() {
-  local pid=$1 volume=${2:-}
+  local pid=$1 volume=${2:-} touchpad=${3:-}
   restore
   save "$pid"
   trap restore EXIT
@@ -128,8 +131,8 @@ emergency() {
 }
 
 case "${1:-}" in
-  hold) hold "${2:?PID missing}" "${3:-}" ;;
+  hold) hold "${2:?PID missing}" "${3:-}" "${4:-}" ;;
   restore) restore ;;
   emergency) emergency ;;
-  *) sed -n '2,10p' "$0"; exit 2 ;;
+  *) sed -n '2,12p' "$0"; exit 2 ;;
 esac

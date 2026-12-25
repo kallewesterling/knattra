@@ -5,7 +5,7 @@ It makes a virtual keyboard and mouse in the kernel (/dev/uinput), locks the app
 presses every shortcut Hyprland knows, plus the ones below it. After each it checks that the desktop
 is as it was. Then it ends the lock in every way there is and checks that everything came back.
 
-    npm run build && python3 tests/leaks.py [shortcuts] [endings] [reload]
+    npm run build && python3 tests/leaks.py [shortcuts] [endings] [touchpad] [reload]
 
 Leave the computer alone for the minute it takes. It stops at the first leak, and it sends keys only
 while Knattra has the keyboard.
@@ -169,6 +169,37 @@ def shortcuts():
     finally: app.end()
 
 
+def touchpad():
+    """With the choice "Vrid världen med styrplattan" the touchpad stays on, and must reach nothing else."""
+    settings = f'{profile}/settings.json'
+    with open(settings, 'w') as file: json.dump({'trackpad': True}, file)
+    pad = Device('knattra test touchpad', [272, 273, 274], [0, 1, 6, 8])
+    app = None
+    try:
+        time.sleep(1)
+        app = App()
+        assert not mouse_moves(), 'another pointer moves too'
+        before, start = screen(), run('hyprctl', 'cursorpos')
+        for i in range(60):
+            for axis, by in ((0, 90 if i % 20 < 10 else -90), (1, 70 if i % 14 < 7 else -70)): pad.emit(EV_REL, axis, by)
+            if i % 4 == 0: pad.press(272 + i // 4 % 3)
+            if i % 5 == 0: pad.emit(EV_REL, 8 if i % 2 else 6, 1)
+            if i == 30: keyboard.press(CODES['ESCAPE']) # lets go of the pointer for a moment
+            time.sleep(0.05)
+        time.sleep(1)
+        assert not (changed := differences(before, screen())), f'LEAKED from the touchpad: {changed}'
+        assert app.process.poll() is None and submap() == 'knattra'
+        app.word()
+        assert app.gone(), 'the app is still running'
+        unlocked()
+        assert mouse_moves(), 'the mouse was not switched on again'
+        print('held: the touchpad moves, clicks and scrolls, and reaches nothing. Other pointers are off')
+    finally:
+        if app: app.end()
+        pad.close()
+        os.path.exists(settings) and os.remove(settings)
+
+
 def endings(only=''):
     def script(): return int(run('pgrep', '-f', f'{HELPER} hold').split()[0])
     def reload(app):
@@ -226,7 +257,7 @@ keyboard = Device('knattra test keyboard', [*range(1, 249), 530, 531, 532])
 mouse = Device('knattra test mouse', [272], [0, 1])
 try:
     time.sleep(1)
-    for name in sys.argv[1:] or ['shortcuts', 'endings']: {'shortcuts': shortcuts, 'endings': endings, 'reload': lambda: endings('reload'), 'dark': lambda: endings('dark')}[name]()
+    for name in sys.argv[1:] or ['shortcuts', 'endings', 'touchpad']: {'shortcuts': shortcuts, 'endings': endings, 'touchpad': touchpad, 'reload': lambda: endings('reload'), 'dark': lambda: endings('dark')}[name]()
 finally:
     keyboard.close()
     mouse.close()

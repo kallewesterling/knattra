@@ -5,11 +5,13 @@ import { GOODNIGHT_SUNSET_MS, isLocked } from '../shared/state';
 import { browserBridge } from './browser';
 import { AudioEngine, semitone } from './core/audio';
 import { KeyboardModel, type KeyEvent } from './core/keyboard';
+import { Turn } from './core/turn';
 import { Friends } from './scenes/friends';
 import { Ord } from './scenes/ord';
 import { QUIET_MS, type Scene } from './scenes/scene';
 import { Speldosan } from './scenes/speldosan';
 import { Setup } from './setup/setup';
+import { FILM_FPS, isFelt, setFelt } from './world/felt';
 import { clamp01, smooth } from './world/kit';
 import { Stage } from './world/stage';
 import { asWeather, Weather } from './world/weather';
@@ -45,6 +47,11 @@ let quietTimer: number | undefined;
 let before = { time: 1, sleepy: 0 };
 let lullaby: number[] = [];
 let last = performance.now();
+/** Time that has passed since the world last moved, in seconds, and whether a key wants it to move now. */
+let waited = 0;
+let hurry = false;
+const turn = new Turn();
+let grabbed = 0;
 
 function makeScene(name: SceneName): Scene {
   const world = { audio, settings };
@@ -52,9 +59,20 @@ function makeScene(name: SceneName): Scene {
   if (name === 'ord') return new Ord(world);
   return new Friends(name, world);
 }
+function look(): void {
+  setFelt(settings.look === 'filt', settings.calm);
+  document.body.dataset.look = settings.look;
+  stage.setCalm(settings.calm);
+}
+function makeWeather(): Weather {
+  const tried = asWeather(bridge.weather);
+  if (tried) return new Weather(settings.season, audio, tried);
+  const { weather: chosen } = settings;
+  return new Weather(settings.season, audio, chosen === 'vaxlande' ? null : chosen, state === 'setup' ? 'all' : 'clouds');
+}
 /** A new session always starts from a fresh scene; in Setup it is rebuilt when a choice changes. */
 function openScene(fresh = false): void {
-  const key = `${settings.scene} ${settings.season satisfies Season}`;
+  const key = `${settings.scene} ${settings.season satisfies Season} ${settings.weather}`;
   if (!fresh && key === shown) return;
   if (scene) stage.scene.remove(scene.root);
   scene = makeScene(settings.scene);
@@ -66,7 +84,7 @@ function openScene(fresh = false): void {
     stage.scene.remove(weather.root);
     weather.dispose();
   }
-  weather = scene.underWater ? null : new Weather(settings.season, audio, asWeather(bridge.weather));
+  weather = scene.underWater ? null : makeWeather();
   if (weather) stage.scene.add(weather.root);
   void audio.prepare(scene.clips);
 }
@@ -96,23 +114,60 @@ function respond(event: KeyEvent): void {
   const sleepy = sleepiness(performance.now());
   event.energy *= 1 - sleepy;
   scene.press(event, sleepy);
+  hurry = true;
   clearTimeout(quietTimer);
   quietTimer = setTimeout(() => (state === 'play' || state === 'winddown') && scene.quiet(sleepy), QUIET_MS);
 }
 
+/** Moves everything on by the time that has been waited for. */
+function move(now: number): void {
+  const sleepy = sleepiness(now), time = timeOfDay(now);
+  if (weather) {
+    weather.muted = state === 'setup';
+    // The menu shows a weather that was chosen, but nothing comes and goes there.
+    weather.update(waited, time, state === 'play' || (state === 'setup' && settings.weather !== 'vaxlande'), bridge.timeScale);
+  }
+  for (; waited > 0.0001; waited -= Math.min(0.05, waited)) scene.update(Math.min(0.05, waited), sleepy);
+  waited = 0;
+  stage.gloom = weather?.gloom ?? 0;
+  stage.light(time);
+  scene.root.rotation.y = turn.angle;
+  const sky = scene.root.getObjectByName('sky');
+  if (sky) sky.rotation.y = -turn.angle;
+}
 function draw(now: number): void {
   requestAnimationFrame(draw);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (state === 'dark' && now - stateSince > DARK_MS) return; // nothing to see, so rest
-  const sleepy = sleepiness(now);
-  scene.update(dt, sleepy);
-  const time = timeOfDay(now);
-  weather?.update(dt, time, state === 'play', bridge.timeScale);
-  stage.gloom = weather?.gloom ?? 0;
-  stage.light(time);
-  stage.render(dt);
+  waited += dt;
+  if (turn.update(dt)) hurry = true;
+  // The felt world moves like a film made by hand, but answers a key at once. In between, the last
+  // picture stays and nothing is drawn.
+  if (isFelt() && waited < (hurry ? 1 / 24 : 1 / FILM_FPS) - 0.004) return;
+  hurry = false;
+  const passed = waited;
+  move(now);
+  stage.render(passed, isFelt());
 }
+
+/** The touchpad may turn the world while playing, and in the menu to try it. */
+const turns = (): boolean => settings.trackpad && (state === 'play' || state === 'winddown' || state === 'setup');
+/** Holds the pointer inside the page, so that it can go on for ever and never reaches anything else.
+    Escape lets go of it, so ask again now and then. */
+function grab(): void {
+  if (!settings.trackpad || state === 'setup' || document.pointerLockElement || performance.now() - grabbed < 1500) return;
+  grabbed = performance.now();
+  void Promise.resolve(document.documentElement.requestPointerLock()).catch(() => {});
+}
+addEventListener('mousemove', (event) => {
+  grab();
+  // In the menu the pointer has other things to do, so there the world is dragged.
+  if (turns() && (state !== 'setup' || (event.buttons && event.target instanceof HTMLCanvasElement))) turn.push(event.movementX);
+});
+addEventListener('wheel', (event) => {
+  if (turns() && (state !== 'setup' || event.target instanceof HTMLCanvasElement)) turn.push(-event.deltaX);
+}, { passive: true });
 
 // While locked, every key is cancelled so that Chromium does nothing with it.
 for (const type of ['keydown', 'keyup'] as const) {
@@ -122,6 +177,7 @@ for (const type of ['keydown', 'keyup'] as const) {
       if (state === 'setup') return;
       key.preventDefault();
       if (type === 'keyup' || key.repeat) return;
+      grab();
       const event = keyboard.press(key.code, performance.now(), settings.lively);
       if (event) respond(event);
     },
@@ -133,11 +189,14 @@ for (const type of ['contextmenu', 'wheel', 'dragstart'] as const) {
 }
 
 const setup = new Setup(bridge, audio, settings, () => {
-  stage.setCalm(settings.calm);
+  look();
   openScene();
 });
-stage.setCalm(settings.calm);
+look();
 openScene();
+const aside = (atOnce = false): void => stage.aside(state === 'setup' ? setup.covers() : 0, atOnce);
+aside(true);
+addEventListener('resize', () => aside(true));
 
 bridge.onState((newState) => {
   const now = performance.now();
@@ -153,6 +212,11 @@ bridge.onState((newState) => {
   state = newState;
   stateSince = now;
   document.body.dataset.state = state;
+  aside();
+  grabbed = 0;
+  if (state === 'setup') document.exitPointerLock();
+  else grab();
+  if (state !== 'play' && state !== 'winddown') turn.home();
   audio.loudness(state === 'winddown' || state === 'goodnight' ? 0.6 : 1);
 });
 bridge.onHold((holding) => document.body.classList.toggle('holding', holding));

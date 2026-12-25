@@ -32,7 +32,7 @@ function advance(event: StateEvent): void {
   state = next(state, event);
   if (state === before) return;
   const locked = isLocked(state);
-  if (locked) void lock.engage(settings.volume);
+  if (locked) void lock.engage(settings.volume, settings.trackpad);
   else lock.release();
   runClock();
   win.setKiosk(locked);
@@ -184,8 +184,9 @@ if (!app.requestSingleInstanceLock()) {
     );
     // The microphone, for the parent's own recordings, and only while unlocked.
     session.defaultSession.setPermissionRequestHandler((_page, permission, done, details) =>
-      done(permission === 'media' && !isLocked(state) &&
-        'mediaTypes' in details && details.mediaTypes?.join() === 'audio'));
+      // While locked, only the pointer, and only to keep it inside the page.
+      done(isLocked(state) ? permission === 'pointerLock' && settings.trackpad :
+        permission === 'media' && 'mediaTypes' in details && details.mediaTypes?.join() === 'audio'));
     serveFiles();
     lock = new SystemLock((status: LockStatus) => {
       // Never leave a child at a desktop that is not locked.

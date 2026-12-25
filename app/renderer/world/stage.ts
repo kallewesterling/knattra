@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { FELT_UNIFORMS, isFelt } from './felt';
+import { Film } from './film';
 import { clamp01, dice, ease } from './kit';
 
 /** One moment of light. The session moves slowly from one to the next. */
@@ -35,6 +37,11 @@ export class Stage {
   private time = 1;
   private calm = false;
   private frame = 0;
+  private film: Film | null = null;
+  private filmFits = false;
+  /** Pixels that a panel covers on the left, now and wanted. The world fits in the rest. */
+  private covered = 0;
+  private cover = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -48,10 +55,15 @@ export class Stage {
     this.sun.shadow.normalBias = 0.03;
     Object.assign(this.sun.shadow.camera, { left: -14, right: 14, top: 12, bottom: -12, near: 1, far: 60 });
     this.sky = new THREE.ShaderMaterial({
-      uniforms: { top: { value: new THREE.Color() }, bottom: { value: new THREE.Color() } },
+      uniforms: { top: { value: new THREE.Color() }, bottom: { value: new THREE.Color() }, ...FELT_UNIFORMS },
       vertexShader: 'varying vec2 p; void main() { p = position.xy; gl_Position = vec4(position.xy, 1.0, 1.0); }',
-      fragmentShader: `uniform vec3 top; uniform vec3 bottom; varying vec2 p;
+      fragmentShader: `uniform vec3 top; uniform vec3 bottom; uniform float feltOn; uniform sampler2D feltFibres; varying vec2 p;
         void main() { gl_FragColor = vec4(mix(bottom, top, smoothstep(-0.7, 0.95, p.y)), 1.0);
+        if (feltOn > 0.5) { // a painted cloth, dusty and far away
+          float y = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+          gl_FragColor.rgb = mix(vec3(y), gl_FragColor.rgb, 0.72) * vec3(0.86, 0.8, 0.72);
+          gl_FragColor.rgb *= 1.0 + (texture2D(feltFibres, p * vec2(3.4, 2.1)).r - 0.5) * 0.4;
+        }
         #include <colorspace_fragment>
         }`,
       depthTest: false, depthWrite: false,
@@ -108,6 +120,11 @@ export class Stage {
     }
     this.sun.intensity = (a.sunPower + (b.sunPower - a.sunPower) * f) * (1 - this.gloom * 0.6);
     this.fill.intensity = (a.fill + (b.fill - a.fill) * f) * (1 - this.gloom * 0.1);
+    if (isFelt()) { // one lamp, and less light from everywhere
+      this.sun.color.lerp(this.grey.set('#ffc98a'), 0.45);
+      this.sun.intensity *= 1.25;
+      this.fill.intensity *= 0.62;
+    }
     const angle = (a.angle + (b.angle - a.angle) * f) * Math.PI;
     this.sun.position.set(-Math.cos(angle) * 16 - 3, 9 + Math.sin(angle) * 9, 13);
     (this.stars.material as THREE.ShaderMaterial).uniforms.shown!.value = clamp01((time - 3) * 1.4);
@@ -118,20 +135,45 @@ export class Stage {
     this.starSizes[i] = 17;
   }
 
-  render(dt: number): void {
+  /** Shadows are drawn every other frame, or with `shadows` in this one. */
+  render(dt: number, shadows: boolean): void {
     this.frame++;
-    if (this.calm && this.frame % 2) return;
+    if (this.calm && !isFelt() && this.frame % 2) return;
+    if (this.covered !== this.cover) {
+      this.covered = ease(this.covered, this.cover, 3, dt);
+      if (Math.abs(this.covered - this.cover) < 0.5) this.covered = this.cover;
+      this.look();
+    }
     for (let i = 0; i < this.base.length; i++) this.starSizes[i] = ease(this.starSizes[i]!, this.base[i]!, 1.2, dt);
     this.stars.geometry.attributes.size!.needsUpdate = true;
-    this.renderer.shadowMap.needsUpdate = this.frame % 2 === 1;
-    this.renderer.render(this.scene, this.camera);
+    this.renderer.shadowMap.needsUpdate = shadows || this.frame % 2 === 1;
+    if (isFelt() && !this.calm) {
+      this.film ??= new Film(this.renderer);
+      if (!this.filmFits) this.film.resize();
+      this.filmFits = true;
+      this.film.render(this.scene, this.camera, clamp01(3.6 - this.time));
+    } else {
+      this.renderer.setRenderTarget(null);
+      this.renderer.render(this.scene, this.camera);
+    }
+  }
+  /** `left` pixels are behind a panel. */
+  aside(left: number, atOnce = false): void {
+    this.cover = left;
+    if (atOnce) this.covered = left;
+    this.resize();
   }
   resize(): void {
     this.renderer.setPixelRatio(this.calm ? 1 : Math.min(devicePixelRatio, 1.5));
     this.renderer.setSize(innerWidth, innerHeight, false);
+    this.filmFits = false;
     this.camera.aspect = innerWidth / innerHeight;
     // Keep the same width of world in view on a narrower screen.
     this.camera.fov = 36 * Math.max(1, 1.6 / this.camera.aspect);
-    this.camera.updateProjectionMatrix();
+    this.look();
+  }
+  private look(): void {
+    const share = 1 - this.covered / innerWidth;
+    this.camera.setViewOffset(innerWidth * share, innerHeight * share, -this.covered, (-innerHeight * (1 - share)) / 2, innerWidth, innerHeight);
   }
 }

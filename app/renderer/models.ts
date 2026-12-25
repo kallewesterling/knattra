@@ -21,7 +21,7 @@ const step = (dt: number): void => actors.forEach((actor) => actor.update(dt));
 if (stop !== null) for (let t = 0; t < Number(stop); t += 0.02) step(0.02);
 const loop = (): void => {
   if (stop === null) step(0.016);
-  stage.render(0.016);
+  stage.render(0.016, true);
   requestAnimationFrame(loop);
 };
 loop();

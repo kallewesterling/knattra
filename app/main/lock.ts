@@ -17,13 +17,14 @@ export class SystemLock {
     if (this.available) spawnSync(HELPER, ['restore'], { timeout: 5000 });
   }
 
-  async engage(volume: number): Promise<void> {
+  /** With `touchpad` it stays on; other pointers are always switched off. */
+  async engage(volume: number, touchpad: boolean): Promise<void> {
     if (!this.available || this.wanted) return;
     this.wanted = true;
     await this.leaving;
     if (!this.wanted) return;
     // Its stdin closes when this process ends in any way, and that makes it restore the desktop.
-    const child = spawn(HELPER, ['hold', String(process.pid), (volume / 100).toFixed(2)], {
+    const child = spawn(HELPER, ['hold', String(process.pid), (volume / 100).toFixed(2), ...(touchpad ? ['touchpad'] : [])], {
       stdio: ['pipe', 'pipe', 'inherit'], detached: true,
     });
     this.child = child;

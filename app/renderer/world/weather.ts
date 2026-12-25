@@ -96,9 +96,12 @@ export class Weather {
   private bolt: { root: THREE.Group; material: THREE.MeshBasicMaterial; age: number; heard: boolean };
   private nextBolt = 4;
 
-  /** `only` is for trying one weather out: it comes at once and stays. */
-  constructor(private season: Season, private audio: AudioEngine, private only: WeatherName | null = null) {
-    this.left = only ? 0 : between(SUN_S);
+  /** No sounds, for the menu. */
+  muted = false;
+
+  /** `only` comes at once and stays. `from` says how much of it is there already. */
+  constructor(private season: Season, private audio: AudioEngine, private only: WeatherName | 'sol' | null = null, from: 'sun' | 'clouds' | 'all' = 'sun') {
+    this.left = only === 'sol' ? Infinity : only ? 0 : between(SUN_S);
     this.sun.root.scale.setScalar(1.15);
     this.root.add(this.sun.root);
     for (let i = 0; i < 9; i++) {
@@ -118,11 +121,18 @@ export class Weather {
     this.root.add(...this.bank, bolt);
     this.root.traverse((part) => (part.castShadow = part.receiveShadow = false));
     for (const cloud of this.bank) cloud.traverse((part) => part instanceof THREE.Mesh && (part.material = this.grey));
+    if (only && only !== 'sol' && from !== 'sun') {
+      this.visiting = true;
+      this.start(only);
+      this.gathered = 1;
+      this.gloom = KINDS[only].gloom;
+      if (from === 'all' && KINDS[only].falls) this.amount = 1;
+    }
   }
 
   /** Every kind comes once before any comes again, and never the same twice in a row. */
   private pick(): WeatherName {
-    if (this.only) return this.only;
+    if (this.only && this.only !== 'sol') return this.only;
     if (!this.bag.length) this.bag = BY_SEASON[this.season].slice();
     const choices = this.bag.filter((one) => one !== this.last);
     const kind = choices[Math.floor(Math.random() * choices.length)]!;
@@ -147,7 +157,7 @@ export class Weather {
     const falling = Boolean(falls) && this.visiting && this.gathered > 0.75;
     const before = this.amount;
     this.amount = clamp01(this.amount + (falling ? dt : -dt) / FALL_S);
-    if (falling && before === 0 && falls !== 'snow') this.audio.effect(falls!);
+    if (falling && before === 0 && falls !== 'snow' && !this.muted) this.audio.effect(falls!);
     this.gathered = clamp01(this.gathered + (this.visiting ? dt : this.amount > 0.2 ? 0 : -dt) / GATHER_S);
     this.gloom = ease(this.gloom, gloom * smooth(this.gathered), 0.8, dt);
 
@@ -192,7 +202,7 @@ export class Weather {
     this.grey.emissiveIntensity = bolt.root.visible ? shown * 0.08 : 0;
     if (!bolt.heard && bolt.age > RUMBLE_S) {
       bolt.heard = true;
-      if (this.visiting) this.audio.effect('thunder');
+      if (this.visiting && !this.muted) this.audio.effect('thunder');
     }
   }
   /** Gives back the graphics memory that only this sky used. */

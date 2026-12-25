@@ -52,3 +52,16 @@ test('a flower never comes up where one has just been, and wilts away', () => {
   for (let t = 0; t < 21; t += DT) island.update(DT);
   expect(island['blossoms']).toHaveLength(0);
 });
+
+test('a chosen weather is there from the start and stays, and chosen sun has no visits', () => {
+  const rain = new Weather('sommar', silent, 'regn', 'clouds'), sun = new Weather('sommar', silent, 'sol');
+  rain.update(DT, 1, true);
+  expect(rain['gathered']).toBe(1);
+  for (let t = 0; t < 1800; t += DT) {
+    rain.update(DT, 1, true);
+    sun.update(DT, 1, true);
+    expect(rain['visiting']).toBe(true);
+    expect(sun['visiting']).toBe(false);
+  }
+  expect(rain['amount']).toBe(1);
+}, 20_000);

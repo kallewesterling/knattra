@@ -132,6 +132,15 @@ export const SOUNDS: { id: string; prompt: string }[] = [
   { id: 'ljud-hast', prompt: 'one gentle horse whinny, clean, close, no background' },
 ];
 
+/** The same world as drawn shapes, or as sewn wool filmed picture by picture. */
+export const LOOKS = { animerad: 'Animerad', filt: 'Filt och tyg' } as const;
+export type Look = keyof typeof LOOKS;
+
 /** What can visit instead of the sun: clouds, rain, hail, thunder and, in winter, snowfall. */
 export const WEATHERS = ['moln', 'regn', 'hagel', 'aska', 'sno'] as const;
 export type WeatherName = (typeof WEATHERS)[number];
+/** The adult's choice: weather that comes and goes, or one kind that stays. */
+export const SKIES = {
+  vaxlande: 'Växlande', sol: 'Sol', moln: 'Moln', regn: 'Regn', hagel: 'Hagel', aska: 'Åska', sno: 'Snö',
+} as const satisfies Record<WeatherName | 'vaxlande' | 'sol', string>;
+export type Sky = keyof typeof SKIES;
