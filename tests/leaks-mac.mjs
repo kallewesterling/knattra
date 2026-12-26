@@ -1,8 +1,8 @@
 // Fills in docs/LEAKS.md on a Mac: tries the real lock with key presses that the system cannot tell from a keyboard's.
 //
-//   npm run leaks:mac [open] [kiosk]
+//   npm run leaks:mac [allowed] [refused]
 //
-// "open" is the app as downloaded, with the Accessibility permission. "kiosk" is what an app from the App Store can do.
+// "allowed" is with the Accessibility permission, "refused" without it, which is also all an app from the App Store can do.
 // It takes over the screen for some minutes: leave the computer alone. What runs it needs the Accessibility permission
 // too. GitHub's Macs have it, so `.github/workflows/mac.yml` runs this.
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { _electron } from 'playwright-core';
 
-const modes = process.argv.slice(2).length ? process.argv.slice(2) : ['open', 'kiosk'];
+const modes = process.argv.slice(2).length ? process.argv.slice(2) : ['allowed', 'refused'];
 const pictures = process.env.KNATTRA_PICTURES;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 mkdirSync(join(homedir(), '.cache'), { recursive: true });
@@ -89,7 +89,8 @@ const look = async () => ({ ...(await ask('see')), speaking: speaking() });
 function changed(before, after) {
   const news = [];
   for (const one of ['front', 'volume', 'caps', 'speaking']) if (before[one] !== after[one]) news.push(`${one}: ${before[one]} → ${after[one]}`);
-  const extra = (a, b) => a.filter((one) => !b.includes(one));
+  const POINTER = 'Window Server/2147483630'; // it comes and goes, and reaches nothing
+  const extra = (a, b) => a.filter((one) => !b.includes(one) && !one.startsWith(POINTER));
   for (const one of extra(after.windows, before.windows)) news.push(`+ ${one}`);
   for (const one of extra(before.windows, after.windows)) news.push(`- ${one}`);
   for (const one of extra(after.apps, before.apps)) news.push(`started ${one}`);
@@ -125,7 +126,7 @@ async function launch(mode) {
   writeFileSync(join(profile, 'settings.json'), JSON.stringify({ volume: 35 }));
   const env = { ...process.env };
   delete env.KNATTRA_NO_LOCK;
-  if (mode === 'kiosk') env.APP_SANDBOX_CONTAINER_ID = 'test'; // the helper then does what it may do in the App Store
+  if (mode === 'refused') env.APP_SANDBOX_CONTAINER_ID = 'test'; // the helper then does without the permission
   const app = await _electron.launch({ args: [`--user-data-dir=${profile}`, '.'], env });
   const page = await app.firstWindow();
   page.setDefaultTimeout(15_000);
@@ -208,7 +209,7 @@ async function endings(mode) {
   await inState(one.page, 'setup');
   await free('kill -9 on the helper');
   one.app.process().kill('SIGKILL');
-  if (mode === 'open') {
+  if (mode === 'allowed') {
     one = await start();
     await ask('key', 2000, CTRL, ALT, SHIFT, ESC);
     assert.equal(await state(one.page), 'play', 'the emergency key acted too soon');
@@ -226,7 +227,7 @@ let leaks = 0;
 for (const mode of modes) {
   const found = await shortcuts(mode, seen);
   console.log(`${mode}: ${found} of ${TRIES.length} leaked`);
-  if (mode === 'open') leaks += found;
+  if (mode === 'allowed') leaks += found;
   await endings(mode);
 }
 writeFileSync('leaks-mac.json', JSON.stringify(results, null, 1));

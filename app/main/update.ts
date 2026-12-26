@@ -2,8 +2,8 @@ import { app } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import type { UpdateStatus } from '../shared/messages';
 
-/** Only the AppImage can put a new version in its own place. Started from the code there is nothing to update. */
-export const canUpdate = (): boolean => app.isPackaged && Boolean(process.env.APPIMAGE);
+/** The AppImage and the Mac app can put a new version in their own place. Started from the code there is nothing to update. */
+export const canUpdate = (): boolean => app.isPackaged && (process.platform === 'darwin' || Boolean(process.env.APPIMAGE));
 
 /**
  * Asks GitHub once, when the start panel opens, whether there is a newer version. Nothing is fetched until

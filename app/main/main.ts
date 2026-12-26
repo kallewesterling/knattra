@@ -264,6 +264,8 @@ if (!app.requestSingleInstanceLock()) {
     lock = new SystemLock(
       () => {
         tell(lock.status);
+        // The key-ups of the hold that locked it can be lost while the screen and the keyboard change hands.
+        if (mac) exits.clear();
         advance('locked');
       },
       () => {

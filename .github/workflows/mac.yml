@@ -40,7 +40,7 @@ jobs:
   leaks:
     strategy:
       fail-fast: false
-      matrix: { mode: [open, kiosk] }
+      matrix: { mode: [allowed, refused] }
     runs-on: macos-latest
     timeout-minutes: 20
     steps:

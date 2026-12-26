@@ -20,8 +20,7 @@ const NOTICES: Record<LockStatus, string> = {
   partial: 'Låset fungerar, men volymen eller aviseringarna kan inte styras på den här datorn.',
   missing: 'Datorns egna kortkommandon kan inte stängas av här. Lämna inte barnet ensamt med datorn.',
   failed: 'Låset fungerar inte, så leken stoppas. Starta om Knattra innan ni leker vidare.',
-  permission: 'Tillåt Knattra under Hjälpmedel i Systeminställningar. Utan det kan barnet nå resten av datorn.',
-  kiosk: 'Några av datorns egna kortkommandon fungerar fortfarande. Sitt bredvid barnet.',
+  permission: 'Låset behöver ditt tillstånd. Slå på Knattra under Integritet och säkerhet, Hjälpmedel. Utan det kan barnet nå resten av datorn.',
   web: 'Det här är en smakbit för webben. Hela Knattra är en app för datorn: den är gjord för tangentbordet, och bara den kan hålla resten av datorn låst. Lämna inte barnet ensamt här.',
 };
 type Choice = 'scene' | 'season' | 'look' | 'weather' | 'minutes';
@@ -93,6 +92,11 @@ export class Setup {
   lock(status: LockStatus): void {
     this.notice.hidden = status === 'ready';
     this.notice.textContent = NOTICES[status];
+    if (status === 'permission') {
+      const allow = el('button', { type: 'button', className: 'plain', textContent: 'Tillåt låset' });
+      allow.addEventListener('click', () => this.bridge.allow());
+      this.notice.append(' ', allow);
+    }
     if (status === 'web') {
       // To the page and not the file: it says how to install it and what it needs.
       const get = el('a', { href: 'https://github.com/kallewesterling/knattra/releases/latest', target: '_blank', rel: 'noopener', textContent: 'Hämta appen för Linux' });

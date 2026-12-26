@@ -1,6 +1,6 @@
 // Keeps macOS away from the keyboard and mouse while Knattra is locked (spec §7.3).
 //
-//   knattra-lock check              what this Mac allows: ready, permission or kiosk
+//   knattra-lock check              ready, or permission if the adult has not allowed it yet
 //   knattra-lock ask                show the system's question about the Accessibility permission
 //   knattra-lock hold PID [VOLUME [touchpad]]
 //                                   lock, and stay locked until stdin closes, then restore;
@@ -9,8 +9,8 @@
 //
 // The app itself hides the Dock and the menu bar and stops app switching, force quit and logging out (Electron's
 // kiosk mode). This program takes the rest: it sees every event before the system does, and passes on plain keys
-// only. macOS allows that with the Accessibility permission, which an app from the App Store cannot get. There it
-// only sets the volume, and `check` says "kiosk".
+// only. macOS allows that with the Accessibility permission. Without it this only sets the volume, and many shortcuts
+// still work (docs/LEAKS.md). An app from the App Store lives in a sandbox and can never have that permission.
 //
 // Nothing outlives this process but the volume and Caps Lock. They are written down, so that a later run can put them back.
 import AppKit
@@ -208,8 +208,7 @@ func finish() -> Never {
 }
 
 func check() -> String {
-  if sandboxed { return "kiosk" }
-  return AXIsProcessTrusted() ? "ready" : "permission"
+  !sandboxed && AXIsProcessTrusted() ? "ready" : "permission"
 }
 
 func hold(_ pid: pid_t, _ volume: Float32?, _ touchpad: Bool) -> Never {

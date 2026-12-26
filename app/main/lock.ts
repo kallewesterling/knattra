@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { LockStatus } from '../shared/messages';
 
 const HELPERS = join(__dirname, '../../lock').replace('app.asar', 'app.asar.unpacked');
-const ANSWERS: readonly LockStatus[] = ['ready', 'partial', 'permission', 'kiosk'];
+const ANSWERS: readonly LockStatus[] = ['ready', 'partial', 'permission'];
 /** A helper that has not locked after this long never will. */
 const PATIENCE_MS = 5000;
 

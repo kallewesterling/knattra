@@ -6,8 +6,8 @@ import type { Settings } from './settings';
 export type AppState = 'setup' | 'locking' | 'play' | 'winddown' | 'night' | 'goodnight' | 'dark';
 /** What keeps the desktop's own shortcuts away: working, working but for the volume or notifications,
     not made for this system, failed, or a web page, which can never have one. On a Mac also: waiting for the
-    adult to allow it, or from the App Store, which has only what the system gives every app. */
-export type LockStatus = 'ready' | 'partial' | 'missing' | 'failed' | 'web' | 'permission' | 'kiosk';
+    adult to allow it; until then many shortcuts still work. */
+export type LockStatus = 'ready' | 'partial' | 'missing' | 'failed' | 'web' | 'permission';
 
 /** A newer version of the app. `ready` is put in place when the app quits. */
 export type UpdateStatus = { is: 'none' | 'ready' | 'failed' } | { is: 'available'; version: string } | { is: 'fetching'; percent: number };
