@@ -166,6 +166,15 @@ async function closeStart() {
   }
 }
 
+/** GitHub's computers have consoles open, and a key or a click in one stops everything that writes to it. */
+async function tidy() {
+  if (process.env.CI) {
+    close('wsl');
+    await ask('consoles');
+  }
+  await closeStart();
+}
+
 let run = 0;
 async function launch() {
   const profile = join(folder, `profile-${++run}`);
@@ -179,8 +188,13 @@ async function launch() {
   const page = await app.firstWindow();
   page.setDefaultTimeout(30_000);
   await page.waitForSelector('[data-ready]');
-  await ask('front', 'electron.exe');
-  await wait(1500);
+  // Something else may come up on top once more.
+  for (let i = 0, calm = 0; i < 20 && calm < 3; i++) {
+    calm = (await look()).front.startsWith('electron.exe') ? calm + 1 : 0;
+    if (!calm) await tidy();
+    if (!calm) await ask('front', 'electron.exe');
+    await wait(700);
+  }
   await page.evaluate(() => { window.keys = []; addEventListener('keydown', (one) => window.keys.push(one.code), true); });
   return { app, page, gone: new Promise((done) => app.once('close', done)) };
 }
@@ -294,12 +308,7 @@ async function endings() {
 try {
   console.log(version(), release(), process.arch, await look());
   if (camera) await picture('start'); // the first one takes long
-  // GitHub's computers have consoles open, and a key or a click in one stops everything that writes to it.
-  if (process.env.CI) {
-    close('wsl');
-    await ask('consoles');
-  }
-  await closeStart();
+  await tidy();
   await ask('key', 40, WIN, letter('M'));
   await wait(1000);
   const leaks = await shortcuts();
