@@ -106,7 +106,7 @@ const flashes = camera && createInterface({ input: camera.stdout })[Symbol.async
 async function picture(name) {
   if (!camera) return;
   camera.stdin.write(`${join(process.cwd(), pictures, `${name.replace(/[^a-zA-Z0-9+]+/g, '-')}.jpg`)}\n`);
-  await soon(flashes.next(), `picture of ${name}`);
+  await soon(flashes.next(), `picture of ${name}`, 120_000);
 }
 const close = (...programs) => spawnSync('taskkill', ['/F', ...programs.flatMap((one) => ['/IM', `${one}.exe`])], { stdio: 'ignore', timeout: 10_000 });
 
@@ -131,6 +131,22 @@ async function control() {
   await ask('key', 40, WIN, letter('M'));
   console.log(`control: ${seen.length} of ${TRIES.filter((one) => !one[2]).length} do something that this test can see:\n  ${seen.join('\n  ')}`);
   return new Set(seen);
+}
+
+/** The lock presses these in place of the keys it holds back (lock/windows/knattra-lock.cpp), so they must do nothing. */
+async function standIns() {
+  const does = async (key, place) => {
+    const before = await look();
+    await ask('raw', key, place);
+    await wait(1200);
+    return changed(before, await look()).join('; ');
+  };
+  // F13 to F24, to know which of them a real keyboard could do harm with.
+  for (let n = 13; n <= 24; n++) console.log(`  F${n} unlocked: ${await does(F(n), n < 24 ? 0x64 + n - 13 : 0x76) || 'nothing'}`);
+  close('SlideToShutDown');
+  await wait(1000);
+  for (let n = 0; n < 5; n++) assert.equal(await does(0x97 + n, 0x64 + n), '', `stand-in ${n} does something`);
+  console.log('ok stand-ins');
 }
 
 let run = 0;
@@ -249,7 +265,9 @@ async function endings() {
 
 try {
   console.log(version(), release(), process.arch, await look());
+  if (camera) await picture('start'); // the first one takes long
   const seen = await control();
+  await standIns();
   const leaks = await shortcuts(seen);
   console.log(`${leaks} of ${TRIES.length} leaked`);
   await endings();

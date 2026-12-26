@@ -117,6 +117,14 @@ int wmain() {
       float to;
       in >> to;
       if (auto *one = sound()) one->SetMasterVolumeLevelScalar(to, nullptr);
+    } else if (what == "raw") {
+      INPUT one{};
+      one.type = INPUT_KEYBOARD;
+      in >> one.ki.wVk >> one.ki.wScan;
+      SendInput(1, &one, sizeof one);
+      Sleep(40);
+      one.ki.dwFlags = KEYEVENTF_KEYUP;
+      SendInput(1, &one, sizeof one);
     } else if (what == "front") {
       // A program that a script starts stays behind the others, unlike one that somebody opens.
       std::string program;

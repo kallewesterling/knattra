@@ -146,8 +146,10 @@ static void restore() {
 /** Marks the keys that this program presses itself. */
 static const ULONG_PTR OURS = 0x4B4E4154;
 static const UINT PRESS = WM_APP + 1;
-/** Nothing in Windows listens for F13 to F17. The app sees a key it knows no place for, and answers it like any other. */
-enum : WORD { AS_SHIFT = VK_F13, AS_CTRL = VK_F14, AS_ALT = VK_F15, AS_WIN = VK_F16, AS_OTHER = VK_F17 };
+/** Keys that Windows has given to nothing (0x97 to 0x9B), at the places of F13 to F17 on a keyboard. The real F16 brings
+    up the screen for shutting down. The app sees a key it knows no place for, and answers it like any other. */
+enum : WORD { AS_SHIFT = 0x97, AS_CTRL, AS_ALT, AS_WIN, AS_OTHER };
+static const WORD F13_PLACE = 0x64;
 
 static HHOOK keyHook, mouseHook;
 static bool touchpad;
@@ -163,7 +165,7 @@ static void press(WORD key, bool down) {
   INPUT one{};
   one.type = INPUT_KEYBOARD;
   one.ki.wVk = key;
-  one.ki.wScan = (WORD)MapVirtualKeyW(key, MAPVK_VK_TO_VSC);
+  one.ki.wScan = key >= AS_SHIFT && key <= AS_OTHER ? (WORD)(F13_PLACE + key - AS_SHIFT) : (WORD)MapVirtualKeyW(key, MAPVK_VK_TO_VSC);
   one.ki.dwFlags = down ? 0 : KEYEVENTF_KEYUP;
   one.ki.dwExtraInfo = OURS;
   SendInput(1, &one, sizeof one);
