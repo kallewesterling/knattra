@@ -3,7 +3,6 @@
 name: Mac test build
 on:
   workflow_dispatch:
-  push: { branches: [mac-lock] }
   pull_request:
     paths: [app/main/**, app/shared/**, lock/**, tests/package.mjs, tests/leaks-mac.mjs, tests/mac-hand.swift, tools/mac-lock.mjs, electron-builder.yml, package-lock.json, .github/workflows/mac.yml]
 permissions:
