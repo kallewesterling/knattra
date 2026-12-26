@@ -117,6 +117,17 @@ int wmain() {
       float to;
       in >> to;
       if (auto *one = sound()) one->SetMasterVolumeLevelScalar(to, nullptr);
+    } else if (what == "front") {
+      // A program that a script starts stays behind the others, unlike one that somebody opens.
+      std::string program;
+      in >> program;
+      for (HWND one = nullptr; (one = FindWindowExW(nullptr, one, nullptr, nullptr)) != nullptr;) {
+        if (!IsWindowVisible(one) || name(one).rfind(program + "/Chrome_WidgetWin", 0) != 0) continue;
+        send(VK_MENU, true);
+        SetForegroundWindow(one);
+        send(VK_MENU, false);
+        break;
+      }
     } else if (what == "see") {
       answer = see();
     }

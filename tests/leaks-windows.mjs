@@ -18,9 +18,11 @@ const folder = mkdtempSync(join(tmpdir(), 'knattra-leaks-'));
 execFileSync('node', ['tools/windows-lock.mjs', 'tests/windows-hand.cpp', join(folder, 'hand.exe')], { stdio: 'inherit' });
 const hand = spawn(join(folder, 'hand.exe'), { stdio: ['pipe', 'pipe', 'inherit'] });
 const answers = createInterface({ input: hand.stdout })[Symbol.asyncIterator]();
+/** Nothing here takes long. What does is stuck, and must say so. */
+const soon = (what, name, ms = 30_000) => Promise.race([what, wait(ms).then(() => { throw new Error(`no answer: ${name}`); })]);
 const ask = async (...words) => {
   hand.stdin.write(`${words.join(' ')}\n`);
-  return JSON.parse((await answers.next()).value);
+  return JSON.parse((await soon(answers.next(), words.join(' '))).value);
 };
 
 const [WIN, SHIFT, RSHIFT, CTRL, ALT, ESC, TAB, SPACE] = [0x5b, 0xa0, 0xa1, 0xa2, 0xa4, 0x1b, 9, 0x20];
@@ -104,15 +106,16 @@ const flashes = camera && createInterface({ input: camera.stdout })[Symbol.async
 async function picture(name) {
   if (!camera) return;
   camera.stdin.write(`${join(process.cwd(), pictures, `${name.replace(/[^a-zA-Z0-9+]+/g, '-')}.jpg`)}\n`);
-  await flashes.next();
+  await soon(flashes.next(), `picture of ${name}`);
 }
-const close = (...programs) => spawnSync('taskkill', ['/F', ...programs.flatMap((one) => ['/IM', `${one}.exe`])], { stdio: 'ignore' });
+const close = (...programs) => spawnSync('taskkill', ['/F', ...programs.flatMap((one) => ['/IM', `${one}.exe`])], { stdio: 'ignore', timeout: 10_000 });
 
 /** The same presses must be seen when nothing is locked, or the test proves nothing. */
 async function control() {
   const seen = [];
   for (const [name, act, ends] of TRIES) {
     if (ends) continue;
+    if (process.env.CI) console.log(`  trying ${name}`);
     const before = await look();
     await act();
     await wait(900);
@@ -124,6 +127,8 @@ async function control() {
     await ask('volume', 0.5);
     await wait(250);
   }
+  close('FeedbackHub', 'copilotapp', 'wsl', 'GameBar');
+  await ask('key', 40, WIN, letter('M'));
   console.log(`control: ${seen.length} of ${TRIES.filter((one) => !one[2]).length} do something that this test can see:\n  ${seen.join('\n  ')}`);
   return new Set(seen);
 }
@@ -139,8 +144,7 @@ async function launch() {
   const page = await app.firstWindow();
   page.setDefaultTimeout(15_000);
   await page.waitForSelector('[data-ready]');
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].focus());
-  await ask('click', 5, 400); // the test's own window may be in front
+  await ask('front', 'electron.exe');
   await wait(1500);
   await page.evaluate(() => { window.keys = []; addEventListener('keydown', (one) => window.keys.push(one.code), true); });
   return { app, page, gone: new Promise((done) => app.once('close', done)) };
@@ -155,9 +159,9 @@ async function attempt(page, act) {
   const before = await look();
   await act();
   await wait(250);
-  const soon = changed(before, await look());
+  const first = changed(before, await look());
   await wait(500);
-  const news = [...new Set([...soon, ...changed(before, await look())])];
+  const news = [...new Set([...first, ...changed(before, await look())])];
   await page.evaluate(() => (window.keys = [])).catch(() => {});
   await ask('key', 30, letter('A'));
   await wait(150);
