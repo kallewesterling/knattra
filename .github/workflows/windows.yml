@@ -91,7 +91,7 @@ jobs:
   leaks:
     strategy:
       fail-fast: false
-      matrix: { on: [windows-latest, windows-11-arm] } # the second is an ordinary Windows 11
+      matrix: { on: [windows-latest, windows-11-arm], part: [1, 2] } # the second is an ordinary Windows 11
     runs-on: ${{ matrix.on }}
     timeout-minutes: 25
     steps:
@@ -110,14 +110,14 @@ jobs:
           Start-Sleep 5
           if (!(Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 5 }
           exit 0
-      - run: mkdir pictures && npm run leaks:windows
+      - run: mkdir pictures && npm run leaks:windows ${{ matrix.part }}
         shell: cmd
         env:
           KNATTRA_PICTURES: pictures
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: leaks-${{ matrix.on }}
+          name: leaks-${{ matrix.on }}-${{ matrix.part }}
           path: |
             pictures
             leaks-windows.json

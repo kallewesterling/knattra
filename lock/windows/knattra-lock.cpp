@@ -300,13 +300,15 @@ static int hold(float volume, bool sets) {
   SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS);
   SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
   // The app writes down how this ended.
-  int why = !app ? 10 : !save() ? 11 : !hook() ? 12 : 0;
+  int why = !app ? 10 : !save() ? 11 : 0;
+  // Before the hooks: Windows passes every key to them first, and would wait for this thread while it waits for Windows.
+  if (!why) writeKeys(saved.sticky & ~SKF_HOTKEYACTIVE, saved.toggle & ~TKF_HOTKEYACTIVE, saved.filter & ~FKF_HOTKEYACTIVE);
+  if (!why && !hook()) why = 12;
   if (why) {
-    DeleteFileW(file().c_str());
+    restore();
     say("failed");
     return why;
   }
-  writeKeys(saved.sticky & ~SKF_HOTKEYACTIVE, saved.toggle & ~TKF_HOTKEYACTIVE, saved.filter & ~FKF_HOTKEYACTIVE);
   // A modifier that is down since before the lock would make shortcuts of the child's keys.
   bool first = true;
   for (WORD key : std::initializer_list<WORD>{VK_LSHIFT, VK_RSHIFT, VK_LCONTROL, VK_RCONTROL, VK_LMENU, VK_RMENU, VK_LWIN, VK_RWIN}) {

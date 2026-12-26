@@ -1,6 +1,6 @@
 // Fills in docs/LEAKS.md on Windows: tries the real lock with key presses made by a program (tests/windows-hand.cpp).
 //
-//   npm run leaks:windows
+//   npm run leaks:windows [PART]      1 or 2, for half of the shortcuts each; 2 also ends the lock in every way
 //
 // It takes over the screen for some minutes: leave the computer alone. It needs no administrator rights, but the C++
 // part of Visual Studio's build tools. `.github/workflows/windows.yml` runs it on GitHub's computers.
@@ -88,6 +88,9 @@ const TRIES = [
   ['A click in the corner (the desktop)', () => ask('click', 5000, 5000)],
   ['Win+L (lock the computer)', key(WIN, letter('L')), true],
 ];
+const part = Number(process.argv[2]) || 0;
+const half = Math.ceil(TRIES.length / 2);
+if (part) TRIES.splice(part === 1 ? half : 0, part === 1 ? TRIES.length : half);
 const look = () => ask('see');
 /** What a leak changes. Small helper windows come and go behind everything. */
 function changed(before, after) {
@@ -190,6 +193,7 @@ async function attempt(page, act) {
 
 const results = [];
 async function shortcuts(seen) {
+  const began = Date.now();
   const { page, gone } = await launch();
   console.log(`\nthe notice is "${await page.textContent('.notice')}"`);
   await hold();
@@ -212,6 +216,7 @@ async function shortcuts(seen) {
     console.log(`  ${result} ${name}${seen.has(name) ? '' : ' (not seen in the control)'}${one.news.length ? `  ${one.news.join('; ')}` : ''}${one.heard ? '' : '  THE APP LOST THE KEYBOARD'}${one.where === 'play' ? '' : `  STATE ${one.where}`}${again}`);
     if (one.where === 'gone') return leaks;
   }
+  console.log(`took ${Math.round((Date.now() - began) / 1000)} s`);
   await word(2);
   await Promise.race([gone, wait(8000).then(() => { throw new Error('the exit word did not end the app'); })]);
   return leaks;
@@ -270,10 +275,10 @@ try {
   console.log(version(), release(), process.arch, await look());
   if (camera) await picture('start'); // the first one takes long
   const seen = await control();
-  await standIns();
+  if (part !== 1) await standIns();
   const leaks = await shortcuts(seen);
   console.log(`${leaks} of ${TRIES.length} leaked`);
-  await endings();
+  if (part !== 1) await endings();
   assert.equal(leaks, 0, 'something leaked');
   console.log('ok leaks-windows');
 } catch (error) {
