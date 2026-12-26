@@ -147,6 +147,8 @@ int wmain() {
         send(VK_MENU, false);
         break;
       }
+    } else if (what == "consoles") {
+      for (HWND one = nullptr; (one = FindWindowExW(nullptr, one, L"ConsoleWindowClass", nullptr)) != nullptr;) ShowWindowAsync(one, SW_HIDE);
     } else if (what == "see") {
       answer = see();
     }

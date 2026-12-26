@@ -125,7 +125,7 @@ async function control() {
   const seen = [];
   for (const [name, act, ends] of TRIES) {
     if (ends) continue;
-    if (process.env.CI) console.log(`  trying ${name}`);
+    at = `${name}, unlocked`;
     const before = await look();
     await act();
     await wait(900);
@@ -133,7 +133,7 @@ async function control() {
     await picture(`control ${name}`);
     for (let i = 0; i < 2; i++) await ask('key', 30, ESC);
     if (name.startsWith('Win+D') || name.endsWith('Lock')) await act();
-    close('Taskmgr', 'SystemSettings', 'CalculatorApp', 'SnippingTool', 'ScreenClippingHost', 'msedge', 'notepad');
+    close('Taskmgr', 'SystemSettings', 'CalculatorApp', 'SnippingTool', 'ScreenClippingHost', 'msedge');
     await ask('volume', 0.5);
     await wait(250);
   }
@@ -207,6 +207,8 @@ async function attempt(page, act) {
 }
 
 const results = [];
+let at = 'the start';
+if (process.env.CI) setTimeout(() => { console.error(`stuck at ${at}`); close('electron', 'knattra-lock'); process.exit(1); }, 13 * 60_000);
 async function shortcuts() {
   const began = Date.now();
   const { page, gone } = await launch();
@@ -218,6 +220,7 @@ async function shortcuts() {
   await wait(1500);
   let leaks = 0;
   for (const [name, act] of TRIES) {
+    at = name;
     let one = await soon(attempt(page, act), name, 60_000);
     await picture(`locked ${name}`);
     // Windows opens and closes things of its own. What a key does, it does again.
@@ -243,6 +246,7 @@ async function shortcuts() {
 async function endings() {
   const { stickyKey } = await look();
   const free = async (what) => {
+    at = what;
     await wait(1500);
     const now = await look();
     assert.ok(now.volume === 50 || now.volume === -1, `${what}: the volume is ${now.volume}, not 50`);
@@ -290,7 +294,11 @@ async function endings() {
 try {
   console.log(version(), release(), process.arch, await look());
   if (camera) await picture('start'); // the first one takes long
-  close('wsl'); // GitHub's Windows 11 starts with these two open
+  // GitHub's computers have consoles open, and a key or a click in one stops everything that writes to it.
+  if (process.env.CI) {
+    close('wsl');
+    await ask('consoles');
+  }
   await closeStart();
   await ask('key', 40, WIN, letter('M'));
   await wait(1000);
