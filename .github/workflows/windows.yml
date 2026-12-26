@@ -48,10 +48,10 @@ jobs:
           New-Item -ItemType Directory C:\try | Out-Null
           icacls C:\try /grant "parent:(OI)(CI)M" | Out-Null
           Copy-Item release/Knattra-Setup.exe C:\try
-          Start-Process -Wait -Credential $who -LoadUserProfile -WorkingDirectory C:\try C:\try\Knattra-Setup.exe /S
+          Start-Process -Wait -PassThru -Credential $who -LoadUserProfile -UseNewEnvironment -WorkingDirectory C:\try C:\try\Knattra-Setup.exe /S | Select-Object ExitCode
           $helper = "C:\Users\parent\AppData\Local\Programs\Knattra\resources\app.asar.unpacked\lock\windows\knattra-lock.exe"
-          if (!(Test-Path $helper)) { throw "It did not install" }
-          Start-Process -Wait -Credential $who -LoadUserProfile -WorkingDirectory C:\try cmd "/c `"`"$helper`" check > C:\try\said.txt`""
+          if (!(Test-Path $helper)) { Get-ChildItem C:\Users, C:\Users\parent\AppData\Local -Force; throw "It did not install" }
+          Start-Process -Wait -PassThru -Credential $who -LoadUserProfile -UseNewEnvironment -WorkingDirectory C:\try cmd "/c `"`"$helper`" check > C:\try\said.txt`""
           $said = (Get-Content C:\try\said.txt -Raw).Trim()
           "The lock says: $said"
           if ($said -notin 'ready', 'partial') { throw "The lock does not work" }
