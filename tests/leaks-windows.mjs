@@ -215,11 +215,35 @@ async function begin(page) {
     await page.evaluate(() => (window.keys = []));
     await hold();
     await wait(700);
+    // On a busy computer the helper can be too slow, and the app is back at the start panel. An adult would try again.
+    for (let n = 0; n < 50 && (await state(page)) === 'locking'; n++) await wait(500);
     if ((await state(page)) === 'setup') console.log(`  a hold did nothing. The app heard: ${await page.evaluate(() => window.keys.join(' '))}. In front: ${(await look()).front}`);
   }
   await inState(page, 'play');
 }
-const word = async (times) => { for (const one of 'VUXEN'.repeat(times)) await ask('key', 30, letter(one)); };
+/** Types the exit word until the app ends: twice, or again if the computer held up the letters, as the app allows two seconds between them. */
+async function leave(app, gone) {
+  await app.evaluate(({ BrowserWindow }) => {
+    globalThis.pressed = [];
+    BrowserWindow.getAllWindows()[0].webContents.on('before-input-event', (_event, input) => {
+      if (input.type !== 'keyUp' && !input.isAutoRepeat) globalThis.pressed.push([input.code, performance.now()]);
+    });
+  });
+  const ended = (ms) => Promise.race([gone.then(() => true), wait(ms).then(() => false)]);
+  let slow = 0;
+  for (let i = 0; i < 2 + slow; i++) {
+    const before = await app.evaluate(() => (globalThis.pressed = []).length).catch(() => undefined);
+    if (before === undefined) return;
+    for (const one of 'VUXEN') await ask('key', 30, letter(one));
+    if (await ended(i ? 8000 : 700)) return;
+    const pressed = await app.evaluate(() => globalThis.pressed);
+    const gap = Math.round(Math.max(0, ...pressed.slice(1).map(([, at], n) => at - pressed[n][1])));
+    if (gap < 2000) continue;
+    console.log(`  the computer held up the exit word: ${gap} ms between two letters`);
+    if (slow < 3) slow++;
+  }
+  throw new Error(`the exit word did not end the app. It heard ${JSON.stringify(await app.evaluate(() => globalThis.pressed))}`);
+}
 
 /** Presses it once and tells what changed, and whether the app still has the keyboard. */
 async function attempt(page, act) {
@@ -243,7 +267,7 @@ let at = 'the start';
 if (process.env.CI) setTimeout(() => { console.error(`stuck at ${at}`); close('electron', 'knattra-lock'); process.exit(1); }, 13 * 60_000);
 async function shortcuts() {
   const began = Date.now();
-  const { page, gone } = await launch();
+  const { app, page, gone } = await launch();
   console.log(`\nthe notice is "${await page.textContent('.notice')}"`);
   const asked = Date.now();
   await begin(page);
@@ -268,8 +292,7 @@ async function shortcuts() {
     if (one.where === 'gone') return leaks;
   }
   console.log(`took ${Math.round((Date.now() - began) / 1000)} s`);
-  await word(2);
-  await Promise.race([gone, wait(8000).then(() => { throw new Error('the exit word did not end the app'); })]);
+  await leave(app, gone);
   return leaks;
 }
 
