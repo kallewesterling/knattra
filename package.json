@@ -1,6 +1,6 @@
 {
   "name": "knattra",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "engines": {
     "node": ">=22.18"
@@ -20,7 +20,7 @@
     "leaks": "npm run build && python3 tests/leaks.py",
     "leaks:mac": "npm run build && node tests/leaks-mac.mjs",
     "package": "npm run build && electron-builder --linux --publish never",
-    "package:mac": "npm run build && electron-builder --mac --publish never"
+    "package:mac": "npm run build && electron-builder --publish never --mac"
   },
   "devDependencies": {
     "@elevenlabs/cli": "1.21.0",

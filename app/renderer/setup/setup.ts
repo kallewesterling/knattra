@@ -99,8 +99,8 @@ export class Setup {
     }
     if (status === 'web') {
       // To the page and not the file: it says how to install it and what it needs.
-      const get = el('a', { href: 'https://github.com/kallewesterling/knattra/releases/latest', target: '_blank', rel: 'noopener', textContent: 'Hämta appen för Linux' });
-      this.notice.append(' ', get, '. Låset fungerar bara med skrivbordet Hyprland.');
+      const get = el('a', { href: 'https://github.com/kallewesterling/knattra/releases/latest', target: '_blank', rel: 'noopener', textContent: 'Hämta appen för Mac eller Linux' });
+      this.notice.append(' ', get, '. På Linux fungerar låset bara med skrivbordet Hyprland.');
     }
   }
   /** A newer version. The app starts again by itself when it has been fetched. */

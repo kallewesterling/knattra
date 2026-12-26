@@ -3,11 +3,25 @@
 A fullscreen toy for a one- to three-year-old sitting at a laptop with an adult. Every key press
 makes one gentle thing happen, and no key press should reach the rest of the computer.
 
-**Status:** M1 to M5 are built. On Hyprland the lock works and has been tested with real key events
+**Status:** M1 to M5 are built. The lock works on Hyprland and on macOS
 ([docs/LEAKS.md](docs/LEAKS.md)). On other systems nothing holds back the desktop's own shortcuts, and
 the start panel says so. No child has tried it yet.
 
 ## Download
+
+### Mac
+
+`Knattra.dmg` from the [newest release](https://github.com/kallewesterling/knattra/releases/latest), for macOS 13 or newer, Apple
+silicon and Intel. Open it and drag Knattra to Applications.
+
+The first time, press **Tillåt låset** in the start panel and switch Knattra on under Privacy & Security, Accessibility.
+macOS lets no app hold back the system's own shortcuts without that. Until it is on, the panel says that the lock is
+missing its permission: do not leave a child alone with it then.
+
+It is not in the App Store. Apps there may not have that permission, and without it a child can open Notes, Control
+Centre and the question about logging out in the middle of play.
+
+### Linux
 
 For Linux on an ordinary PC (x64): `Knattra.AppImage` from the [newest release](https://github.com/kallewesterling/knattra/releases/latest).
 Make it executable and open it:
@@ -17,9 +31,12 @@ chmod +x Knattra.AppImage
 ./Knattra.AppImage
 ```
 
-The desktop lock works on Hyprland only, and needs the tools in the table below. When the start panel opens, the
-app asks GitHub if there is a newer version. If there is, the panel offers it. Nothing is fetched until you press
-Uppdatera, and never during play. There is no download for macOS or Windows, as there is no lock for them yet.
+On Linux the lock works on Hyprland only, and needs the tools in the table below.
+
+### Updates
+
+When the start panel opens, the app asks GitHub if there is a newer version. If there is, the panel offers it. Nothing is fetched until you press
+Uppdatera, and never during play. There is no download for Windows, as there is no lock for it yet.
 
 ## Run from the code
 
@@ -28,6 +45,7 @@ Needs Node 22.18 or newer. The first start downloads Electron (about 275 MB unpa
 | For | Also needed |
 |---|---|
 | The lock | Hyprland with `hyprctl eval` (tested on 0.57.2), `jq`, `awk` and `realpath`. With `wpctl` it can set the volume, and with `omarchy-shell` hold back notifications; the start panel says if one is missing |
+| The lock on a Mac | Xcode's command line tools, which compile it |
 | `npm run leaks` | Python 3, access to `/dev/uinput`, `notify-send`, `brightnessctl`, `pidof` |
 | `tools/make-audio.mts` | `ffmpeg` with libopus, and a login: `npx elevenlabs auth login` |
 
@@ -40,10 +58,11 @@ npm start
 - **End the play:** type `vuxen`. The sun sets, everyone falls asleep, and the screen goes dark. It stays
   locked. Then press Escape for the start panel (it does not count within a second of other keys).
 - **Quit:** Avsluta in the start panel, or type `vuxen` twice. The ways out are shown faintly in the top right corner during play.
-- **Emergency** (Hyprland, if the app hangs): hold Ctrl, Alt, Shift and Escape for three seconds.
+- **Emergency** (if the app hangs): hold Ctrl, Alt (Option on a Mac), Shift and Escape for three seconds.
+  On a Mac this needs the permission too.
 
-If the desktop is ever left locked, run `lock/hyprland/knattra-lock restore`. During play it ends the lock.
-The app also does this each time it starts.
+If the desktop is ever left locked on Hyprland, run `lock/hyprland/knattra-lock restore`. During play it ends the lock.
+The app also does this each time it starts. On a Mac nothing of the lock outlives the app but the volume.
 
 ## Play
 
@@ -94,12 +113,14 @@ it is relative. The address of the page must end with a slash. Send the licences
 `gh workflow run release.yml` builds and tests without making a release, and `npm run package` does it here, in `release/`.
 Then `node tests/package.mjs release/Knattra.AppImage` tries the finished app.
 
-### For a Mac, to try only
+### The Mac download
 
-`mac.yml` builds the app on one of GitHub's Macs, for pull requests that touch the app's main process, the lock or
-the packaging, and with `gh workflow run mac.yml`. The file is under Artifacts on the run's page for a week. It is for
-Apple silicon and is not signed by Apple, so macOS warns about it. **There is no lock for macOS yet: do not give it to a
-child.** On a Mac, `npm run package:mac` does the same.
+GitHub cannot make it, as it is signed with a certificate that is on Mario's Mac. Check out the commit that the tag is on and run
+`npm ci && tools/release-mac.sh`. Then put `release/Knattra.dmg`, `release/Knattra.zip` and `release/latest-mac.yml` in the draft
+release, before it is published. Without the last two, installed Mac apps are not offered the new version.
+
+`mac.yml` builds and tries the app on GitHub's Macs, for pull requests that touch the main process, the lock or the
+packaging. It runs the leak test with and without the permission, and keeps pictures of each shortcut for a week.
 
 ## Test
 
@@ -116,6 +137,7 @@ graphics card.
 
 ```
 npm run leaks      # Hyprland: takes over the screen for about four minutes
+npm run leaks:mac  # a Mac: about five minutes; what runs it needs the Accessibility permission. GitHub runs it too
 ```
 
 This one uses the real lock and a virtual keyboard in the kernel. It presses every shortcut the
@@ -131,8 +153,8 @@ checks the web version; give it the address of a subfolder to try that too. `KNA
 - `app/renderer/` — the page: `core/` keys and sound, `world/` models and light, `scenes/`, `setup/`
   (`npm run models` shows every model on one page)
 - `app/assets/audio/` — voice and animal sounds, made once by `tools/make-audio.mts` with ElevenLabs
-- `lock/hyprland/knattra-lock` — keeps the desktop away from the keyboard and touchpad. One for macOS would be
-  `lock/macos/knattra-lock`; `app/main/lock.ts` says what it must do
+- `lock/hyprland/knattra-lock` — keeps the desktop away from the keyboard and touchpad. `lock/macos/knattra-lock.swift` does it on a Mac.
+  `app/main/lock.ts` says what a lock helper must do
 - `app/shared/` — the state machine, the two ways out, settings, words and voice lines, used by Electron and the browser preview
 - `electron-builder.yml`, `build/` — how the download is made, and its icon
 - `tests/`, `docs/`

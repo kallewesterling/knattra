@@ -4,24 +4,27 @@ productName: Knattra
 # No version in the name, so that the link to the newest one never changes.
 artifactName: Knattra.${ext}
 directories: { output: release, buildResources: build }
-files: [dist/**, '!dist/renderer/assets/*.ogg', app/assets/audio/**, lock/**, package.json]
-# The lock is a script that the system runs, so it must be a file of its own.
+files: [dist/**, '!dist/renderer/assets/*.ogg', app/assets/audio/**, lock/**, '!lock/**/*.swift', package.json]
+# The lock is a program that the system runs, so it must be a file of its own.
 asarUnpack: [lock/**]
 extraResources:
   - { from: node_modules/three/LICENSE, to: licenses/three.txt }
   - { from: node_modules/@fontsource/andika/LICENSE, to: licenses/andika.txt }
-# The only download: there is no lock for macOS and Windows yet (docs/LEAKS.md).
 linux: { target: [{ target: AppImage, arch: [x64] }], category: Education, icon: build/icon.png }
-# Only for trying on a Mac with Apple silicon. `.github/workflows/mac.yml` makes it, and no release has it.
-# "-" signs it without an Apple account: a Mac runs no unsigned app, but warns about this one when it is downloaded.
+# Signed with Mario's Developer ID and notarized by Apple, which GitHub cannot do: it is made on Mario's Mac (README).
+# The zip is what an installed app updates itself from.
 mac:
-  target: [{ target: zip, arch: [arm64] }]
-  artifactName: Knattra-mac-test.${ext}
+  target: [{ target: dmg, arch: [universal] }, { target: zip, arch: [universal] }]
   category: public.app-category.education
-  icon: build/icon.png
-  identity: '-'
-  hardenedRuntime: false
+  icon: build/icon-mac.png
+  electronLanguages: [sv, en] # each language is a file to sign
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  # Already for both kinds of Mac.
+  x64ArchFiles: Contents/Resources/app.asar.unpacked/lock/macos/knattra-lock
   extendInfo: { NSMicrophoneUsageDescription: Så att du kan spela in din egen röst. Inspelningarna stannar på datorn. }
+dmg: { sign: true }
 # The older runtime needs libfuse2, which Arch and new Ubuntu do not come with.
 toolsets: { appimage: 1.0.3 }
 # Nobody can make the app run other code than its own.
