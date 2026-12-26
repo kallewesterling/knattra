@@ -115,7 +115,8 @@ async function picture(name) {
 }
 const close = (...programs) => spawnSync('taskkill', ['/F', ...programs.flatMap((one) => ['/IM', `${one}.exe`])], { stdio: 'ignore', timeout: 10_000 });
 
-/** The same presses must be seen when nothing is locked, or the test proves nothing. */
+/** The same presses must be seen when nothing is locked, or the test proves nothing. Afterwards, as what they open can
+    come late and get in the way. */
 async function control() {
   const seen = [];
   for (const [name, act, ends] of TRIES) {
@@ -163,7 +164,7 @@ async function launch() {
   delete env.KNATTRA_NO_LOCK;
   env.KNATTRA_LOCK_LOG = '1';
   const app = await _electron.launch({ args: [`--user-data-dir=${profile}`, '.'], env });
-  app.process().stderr?.on('data', (text) => /lock helper/.test(text) && console.log(`  the app says: ${String(text).trim()}`));
+  app.process().stderr?.on('data', (text) => /lock helper|main:/.test(text) && console.log(`  the app says: ${String(text).trim()}`));
   const page = await app.firstWindow();
   page.setDefaultTimeout(30_000);
   await page.waitForSelector('[data-ready]');
@@ -195,7 +196,7 @@ async function attempt(page, act) {
 }
 
 const results = [];
-async function shortcuts(seen) {
+async function shortcuts() {
   const began = Date.now();
   const { page, gone } = await launch();
   console.log(`\nthe notice is "${await page.textContent('.notice')}"`);
@@ -217,8 +218,8 @@ async function shortcuts(seen) {
     }
     if (one.leaked) leaks++;
     const result = one.leaked ? 'LEAKED' : 'held';
-    results.push({ name, result, seen: seen.has(name), again, ...one });
-    console.log(`  ${result} ${name}${seen.has(name) ? '' : ' (not seen in the control)'}${one.news.length ? `  ${one.news.join('; ')}` : ''}${one.heard ? '' : '  THE APP LOST THE KEYBOARD'}${one.where === 'play' ? '' : `  STATE ${one.where}`}${again}`);
+    results.push({ name, result, again, ...one });
+    console.log(`  ${result} ${name}${one.news.length ? `  ${one.news.join('; ')}` : ''}${one.heard ? '' : '  THE APP LOST THE KEYBOARD'}${one.where === 'play' ? '' : `  STATE ${one.where}`}${again}`);
     if (one.where === 'gone') return leaks;
   }
   console.log(`took ${Math.round((Date.now() - began) / 1000)} s`);
@@ -281,11 +282,14 @@ async function endings() {
 try {
   console.log(version(), release(), process.arch, await look());
   if (camera) await picture('start'); // the first one takes long
-  const seen = await control();
-  if (part !== 1) await standIns();
-  const leaks = await shortcuts(seen);
+  const leaks = await shortcuts();
   console.log(`${leaks} of ${TRIES.length} leaked`);
-  if (part !== 1) await endings();
+  if (part !== 1) {
+    await endings();
+    await standIns();
+  }
+  const seen = await control();
+  for (const one of results) one.seen = seen.has(one.name);
   assert.equal(leaks, 0, 'something leaked');
   console.log('ok leaks-windows');
 } catch (error) {
