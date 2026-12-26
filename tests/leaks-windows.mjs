@@ -203,6 +203,14 @@ async function launch() {
 const state = (page) => page.evaluate(() => document.body.dataset.state);
 const inState = (page, name) => page.waitForSelector(`body[data-state=${name}]`);
 const hold = () => ask('key', 2300, letter('Q'), letter('P'));
+/** Something that takes the keyboard for a moment ends the hold, and then an adult would do it again. */
+async function begin(page) {
+  for (let i = 0; i < 4 && (await state(page)) === 'setup'; i++) {
+    await hold();
+    await wait(700);
+  }
+  await inState(page, 'play');
+}
 const word = async (times) => { for (const one of 'VUXEN'.repeat(times)) await ask('key', 30, letter(one)); };
 
 /** Presses it once and tells what changed, and whether the app still has the keyboard. */
@@ -230,9 +238,8 @@ async function shortcuts() {
   const { page, gone } = await launch();
   console.log(`\nthe notice is "${await page.textContent('.notice')}"`);
   const asked = Date.now();
-  await hold();
-  await inState(page, 'play');
-  console.log(`locked ${Date.now() - asked - 2000} ms after the two seconds`);
+  await begin(page);
+  console.log(`locked ${Date.now() - asked} ms after the hold began`);
   await wait(1500);
   let leaks = 0;
   for (const [name, act] of TRIES) {
@@ -276,8 +283,7 @@ async function endings() {
   const start = async () => {
     await ask('volume', 0.5);
     const one = await launch();
-    await hold();
-    await inState(one.page, 'play');
+    await begin(one.page);
     await wait(1200);
     const now = await look();
     assert.ok(now.volume === 35 || now.volume === -1, `the volume is ${now.volume} while locked, not 35`);
