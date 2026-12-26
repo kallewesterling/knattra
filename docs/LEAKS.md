@@ -104,6 +104,8 @@ of the two systems gets 76 tries. While nothing was locked, 43 of the 67 that co
 
 On a computer without a graphics card, keys can be slow for some seconds after each Game Bar shortcut, the exit word too: up to 11 seconds in
 24 tries on GitHub's computers, and once more than 30. With the drawing stopped it was a third of a second at most.
+Typed 236 times there, the exit word was missed 7 times, each time because the computer let more than two seconds pass between two letters.
+Typed again, it works.
 
 The shortcut for Sticky Keys was back, and shortcuts worked again, after the two-key hold, `kill -9` on the app, `kill -9` on the lock helper (the
 app then goes to the start panel), and the emergency key.

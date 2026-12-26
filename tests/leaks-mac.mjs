@@ -92,7 +92,8 @@ function changed(before, after) {
   const POINTER = 'Window Server/2147483630'; // it comes and goes, and reaches nothing
   const extra = (a, b) => a.filter((one) => !b.includes(one) && !one.startsWith(POINTER));
   for (const one of extra(after.windows, before.windows)) news.push(`+ ${one}`);
-  for (const one of extra(before.windows, after.windows)) news.push(`- ${one}`);
+  // The Dock opens a window behind the app now and then, and closes it soon after. That it closes says nothing about the lock.
+  for (const one of extra(before.windows, after.windows)) if (!one.startsWith('Dock/20 ')) news.push(`- ${one}`);
   for (const one of extra(after.apps, before.apps)) news.push(`started ${one}`);
   return news;
 }
