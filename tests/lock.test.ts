@@ -15,6 +15,9 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
+/** Windows cannot run the stand-in, which is a script. */
+const standIn = it.skipIf(process.platform === 'win32');
+
 /** A stand-in for lock/hyprland/knattra-lock, with what it does when asked to hold. */
 function lock(hold: string): { lock: SystemLock; seen: string[] } {
   const helper = join(dir, 'helper');
@@ -26,7 +29,7 @@ function lock(hold: string): { lock: SystemLock; seen: string[] } {
 const rest = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 const HOLD = 'echo locked; cat >/dev/null; sleep 0.4';
 
-it('says when the desktop is locked, and nothing when it is let go', async () => {
+standIn('says when the desktop is locked, and nothing when it is let go', async () => {
   const { lock: one, seen } = lock(HOLD);
   expect(one.status).toBe('ready');
   void one.engage(35, false);
@@ -36,7 +39,7 @@ it('says when the desktop is locked, and nothing when it is let go', async () =>
   expect(seen).toEqual(['locked']);
 });
 
-it('can lock again while the last lock is still putting things back', async () => {
+standIn('can lock again while the last lock is still putting things back', async () => {
   const { lock: one, seen } = lock(HOLD);
   void one.engage(35, false);
   await vi.waitFor(() => expect(seen).toEqual(['locked']));
@@ -50,23 +53,23 @@ it('can lock again while the last lock is still putting things back', async () =
   one.release();
 });
 
-it('reports a helper that ends by itself', async () => {
+standIn('reports a helper that ends by itself', async () => {
   const { lock: one, seen } = lock('echo locked; sleep 0.1');
   void one.engage(35, false);
   await vi.waitFor(() => expect(seen).toEqual(['locked', 'failed']), 3000);
 });
 
-it('gives up on a helper that never locks', async () => {
+standIn('gives up on a helper that never locks', async () => {
   const { lock: one, seen } = lock('exec sleep 20');
   void one.engage(35, false);
   await vi.waitFor(() => expect(seen).toEqual(['failed']), 7000);
 }, 10_000);
 
-it('has a helper for Hyprland and a place for one on macOS, and nowhere else', () => {
-  expect(helperFor('linux', { HYPRLAND_INSTANCE_SIGNATURE: 'x' })).toMatch(/lock\/hyprland\/knattra-lock$/);
-  expect(helperFor('darwin', {})).toMatch(/lock\/macos\/knattra-lock$/);
+it('has a helper for Hyprland, macOS and Windows, and nowhere else', () => {
+  expect(helperFor('linux', { HYPRLAND_INSTANCE_SIGNATURE: 'x' })).toMatch(/lock.hyprland.knattra-lock$/);
+  expect(helperFor('darwin', {})).toMatch(/lock.macos.knattra-lock$/);
   expect(helperFor('linux', {})).toBeUndefined();
-  expect(helperFor('win32', {})).toBeUndefined();
+  expect(helperFor('win32', {})).toMatch(/lock.windows.knattra-lock\.exe$/);
 });
 
 it('says that the lock is missing when the helper is not there', () => {

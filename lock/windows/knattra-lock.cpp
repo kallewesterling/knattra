@@ -15,6 +15,7 @@
 #include <windows.h>
 #include <initguid.h>
 #include <endpointvolume.h>
+#include <knownfolders.h>
 #include <mmdeviceapi.h>
 #include <propsys.h>
 #include <shellapi.h>
@@ -304,7 +305,7 @@ static int hold(float volume, bool sets) {
   writeKeys(saved.sticky & ~SKF_HOTKEYACTIVE, saved.toggle & ~TKF_HOTKEYACTIVE, saved.filter & ~FKF_HOTKEYACTIVE);
   // A modifier that is down since before the lock would make shortcuts of the child's keys.
   bool first = true;
-  for (WORD key : {VK_LSHIFT, VK_RSHIFT, VK_LCONTROL, VK_RCONTROL, VK_LMENU, VK_RMENU, VK_LWIN, VK_RWIN}) {
+  for (WORD key : std::initializer_list<WORD>{VK_LSHIFT, VK_RSHIFT, VK_LCONTROL, VK_RCONTROL, VK_LMENU, VK_RMENU, VK_LWIN, VK_RWIN}) {
     if (!(GetAsyncKeyState(key) & 0x8000)) continue;
     if (first) { press(AS_OTHER, true); press(AS_OTHER, false); } // or letting go of Win alone opens the Start menu
     first = false;
