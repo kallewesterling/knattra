@@ -19,8 +19,9 @@ const program = process.env.KNATTRA_HAND ?? join(folder, 'hand.exe'); // made el
 if (!process.env.KNATTRA_HAND) execFileSync('node', ['tools/windows-lock.mjs', 'tests/windows-hand.cpp', program], { stdio: 'inherit' });
 const hand = spawn(program, { stdio: ['pipe', 'pipe', 'inherit'] });
 const answers = createInterface({ input: hand.stdout })[Symbol.asyncIterator]();
-/** Nothing here takes long. What does is stuck, and must say so. */
-const soon = (what, name, ms = 30_000) => Promise.race([what, wait(ms).then(() => { throw new Error(`no answer: ${name}`); })]);
+/** What takes longer is stuck, and must say so. GitHub's computers draw the world without a graphics card, and that can hold
+    up a key for half a minute while the Game Bar starts. With the drawing stopped it is a third of a second at most. */
+const soon = (what, name, ms = 120_000) => Promise.race([what, wait(ms).then(() => { throw new Error(`no answer: ${name}`); })]);
 const ask = async (...words) => {
   hand.stdin.write(`${words.join(' ')}\n`);
   return JSON.parse((await soon(answers.next(), words.join(' '))).value);
