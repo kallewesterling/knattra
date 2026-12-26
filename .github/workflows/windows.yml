@@ -131,6 +131,9 @@ jobs:
         shell: pwsh
         run: |
           reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\OOBE /v DisablePrivacyExperience /t REG_DWORD /d 1 /f
+          # Something here opens a prompt about Linux every minute, and it takes the keyboard. This starts nothing in its place.
+          reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe" /v Debugger /d systray.exe /f
+          Stop-Process -Force -ErrorAction SilentlyContinue -Name wsl
           Stop-Process -Force -ErrorAction SilentlyContinue -Name WWAHost, SystemPropertiesPerformance, explorer
           Start-Sleep 5
           if (!(Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 5 }
