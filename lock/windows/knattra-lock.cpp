@@ -20,6 +20,7 @@
 #include <propsys.h>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <tlhelp32.h>
 #include <atomic>
 #include <cmath>
 #include <fstream>
@@ -287,6 +288,27 @@ static void focus() {
   SetForegroundWindow(to);
 }
 
+static void note(const char *what);
+/** Win+G, Win+Alt+R and their like bring up the Xbox Game Bar, over the app and with the keyboard. It hears them even
+    when they are held back here, and turning it off in the registry does not help. But it needs a second to start, so
+    it is ended before it has drawn anything. */
+static void noGameBar() {
+  HANDLE all = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+  if (all == INVALID_HANDLE_VALUE) return;
+  PROCESSENTRY32W one{};
+  one.dwSize = sizeof one;
+  for (BOOL more = Process32FirstW(all, &one); more; more = Process32NextW(all, &one)) {
+    if (_wcsicmp(one.szExeFile, L"GameBar.exe")) continue;
+    if (HANDLE process = OpenProcess(PROCESS_TERMINATE, FALSE, one.th32ProcessID)) {
+      note(TerminateProcess(process, 0) ? "ended the Game Bar" : "could not end the Game Bar");
+      CloseHandle(process);
+    } else {
+      note("could not reach the Game Bar");
+    }
+  }
+  CloseHandle(all);
+}
+
 /** For finding out what is slow: KNATTRA_LOCK_LOG=1 */
 static void note(const char *what) {
   static const bool wanted = GetEnvironmentVariableW(L"KNATTRA_LOCK_LOG", nullptr, 0) > 0;
@@ -359,6 +381,10 @@ static int hold(float volume, bool sets) {
     edges(window(), false);
     CoUninitialize();
   });
+  // By itself, as taking the front from a program that does not answer can take long.
+  std::thread games([] {
+    for (; !over; Sleep(100)) noGameBar();
+  });
   SetTimer(nullptr, 0, 2000, [](HWND, UINT, UINT_PTR, DWORD) { if (!hook()) PostQuitMessage(13); });
   note("ready");
   say("locked");
@@ -372,6 +398,7 @@ static int hold(float volume, bool sets) {
   for (WORD key = AS_SHIFT; key <= AS_OTHER; key++) if (GetAsyncKeyState(key) & 0x8000) press(key, false);
   over = true;
   helper.join();
+  games.join();
   restore();
   return (int)message.wParam;
 }

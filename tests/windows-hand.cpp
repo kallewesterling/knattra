@@ -4,6 +4,7 @@
 #include <dwmapi.h>
 #include <endpointvolume.h>
 #include <mmdeviceapi.h>
+#include <tlhelp32.h>
 #include <cmath>
 #include <iostream>
 #include <set>
@@ -58,6 +59,16 @@ static std::string name(HWND window) {
   for (char one : text) clean += one == '"' || one == '\\' || one < ' ' ? '_' : one;
   return clean;
 }
+/** The Game Bar's window is in none of the lists, but it runs only when it has been called. */
+static bool gameBar() {
+  PROCESSENTRY32W one{};
+  one.dwSize = sizeof one;
+  bool found = false;
+  HANDLE all = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+  for (BOOL more = Process32FirstW(all, &one); more && !found; more = Process32NextW(all, &one)) found = !_wcsicmp(one.szExeFile, L"GameBar.exe");
+  CloseHandle(all);
+  return found;
+}
 static std::string see() {
   std::ostringstream out;
   HWND front = GetForegroundWindow();
@@ -75,7 +86,7 @@ static std::string see() {
   SystemParametersInfoW(SPI_GETSTICKYKEYS, sizeof sticky, &sticky, 0);
   out << "{\"front\":\"" << (front ? name(front) : "nothing") << "\",\"volume\":" << volume << ",\"toggles\":" << toggles << ",\"clipboard\":"
       << GetClipboardSequenceNumber() << ",\"stickyOn\":" << (sticky.dwFlags & SKF_STICKYKEYSON) << ",\"stickyKey\":" << (sticky.dwFlags & SKF_HOTKEYACTIVE)
-      << ",\"windows\":[";
+      << ",\"gameBar\":" << gameBar() << ",\"windows\":[";
   // Not EnumWindows, which leaves out the Start menu and the other panels of the system.
   bool first = true;
   for (HWND one = nullptr; (one = FindWindowExW(nullptr, one, nullptr, nullptr)) != nullptr;) {

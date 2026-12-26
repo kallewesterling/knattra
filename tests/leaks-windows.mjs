@@ -35,10 +35,13 @@ const TRIES = [
   ['Win (Start)', key(WIN)],
   ['Right Win', key(0x5c)],
   ['Ctrl+Escape (Start)', key(CTRL, ESC)],
-  ...[['A', 'quick settings'], ['B', 'the taskbar'], ['C', 'Copilot'], ['D', 'the desktop'], ['E', 'files'], ['F', 'feedback'], ['G', 'Game Bar'],
+  ...[['A', 'quick settings'], ['B', 'the taskbar'], ['C', 'Copilot'], ['D', 'the desktop'], ['E', 'files'], ['F', 'feedback'],
     ['H', 'dictation'], ['I', 'settings'], ['K', 'cast'], ['M', 'minimise'], ['N', 'notifications'], ['P', 'project'], ['Q', 'search'],
     ['R', 'run'], ['S', 'search'], ['T', 'the taskbar'], ['U', 'accessibility'], ['V', 'clipboard'], ['W', 'widgets'], ['X', 'the system menu'], ['Z', 'layouts'],
   ].map(([one, about]) => [`Win+${one} (${about})`, key(WIN, letter(one))]),
+  // Slow to come up.
+  ...[['Win+G (Game Bar)', [letter('G')]], ['Win+Alt+R (Game Bar, recording)', [ALT, letter('R')]], ['Win+Alt+Print Screen (Game Bar, picture)', [ALT, 0x2c]]]
+    .map(([name, keys]) => [name, async () => { await ask('key', 40, WIN, ...keys); await wait(4000); }]),
   ['Win+1', key(WIN, letter('1'))],
   ['Win+Tab', key(WIN, TAB)],
   ['Win+Down', key(WIN, 0x28)],
@@ -98,7 +101,7 @@ const look = () => ask('see');
 /** What a leak changes. Small helper windows come and go behind everything. */
 function changed(before, after) {
   const news = [];
-  for (const one of ['front', 'volume', 'toggles', 'clipboard', 'stickyOn']) if (before[one] !== after[one]) news.push(`${one}: ${before[one]} → ${after[one]}`);
+  for (const one of ['front', 'volume', 'toggles', 'clipboard', 'stickyOn', 'gameBar']) if (before[one] !== after[one]) news.push(`${one}: ${before[one]} → ${after[one]}`);
   const extra = (a, b) => a.filter((one) => !b.includes(one));
   for (const one of extra(after.windows, before.windows)) news.push(`+ ${one}`);
   for (const one of extra(before.windows, after.windows)) news.push(`- ${one}`);
