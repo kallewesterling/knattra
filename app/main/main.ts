@@ -29,7 +29,8 @@ let lock: SystemLock;
 let updates: Updates | undefined;
 let settings: Settings;
 const timeScale = Number(process.env.KNATTRA_TIME_SCALE) || 1;
-const exits = new ExitWatcher(process.platform === 'darwin');
+const mac = process.platform === 'darwin';
+const exits = new ExitWatcher(mac);
 const crashes: number[] = [];
 const PLAIN = `data:text/html;charset=utf-8,${encodeURIComponent('<title>Knattra</title><body style="background:#000;color:#777;font:16px sans-serif">Något gick fel. Skriv vuxen för att avsluta.')}`;
 /** Recordings stay between a click by mistake and more than eight seconds can fill. */
@@ -169,7 +170,7 @@ function createWindow(): void {
       // Sound must be ready for the first key press.
       autoplayPolicy: 'no-user-gesture-required',
       backgroundThrottling: false,
-      additionalArguments: [`--time-scale=${timeScale}`, `--weather=${process.env.KNATTRA_WEATHER ?? ''}`],
+      additionalArguments: [`--time-scale=${timeScale}`, `--weather=${process.env.KNATTRA_WEATHER ?? ''}`, ...(mac ? ['--grab'] : [])],
     },
   });
 
@@ -208,6 +209,15 @@ function createWindow(): void {
   win.on('blur', () => {
     exits.clear();
     syncHold();
+    // On a Mac nothing else gives the keyboard back. On Hyprland the lock helper does.
+    if (mac && isLocked(state)) {
+      app.focus({ steal: true });
+      win.focus();
+    }
+  });
+  win.on('focus', () => {
+    // The adult may have been in System Settings to allow the lock.
+    if (mac && !isLocked(state) && lock.refresh()) send('lock', lock.status);
   });
   win.on('close', (event) => {
     if (isLocked(state) && !quitting) event.preventDefault();
@@ -231,6 +241,7 @@ if (!app.requestSingleInstanceLock()) {
     updates?.hello();
   });
   ipcMain.on('update', (event) => ours(event) && updates?.fetch());
+  ipcMain.on('allow', (event) => ours(event) && !isLocked(state) && lock.refresh(true) && send('lock', lock.status));
   ipcMain.on('start', (event) => ours(event) && advance('start'));
   ipcMain.on('quit', (event) => ours(event) && (isLocked(state) || app.quit()));
 
@@ -244,10 +255,10 @@ if (!app.requestSingleInstanceLock()) {
     // The microphone, for the parent's own recordings, and only while unlocked.
     session.defaultSession.setPermissionRequestHandler((_page, permission, done, details) =>
       // While locked, only the pointer, and only to keep it inside the page.
-      done(isLocked(state) ? permission === 'pointerLock' && settings.trackpad :
+      done(isLocked(state) ? permission === 'pointerLock' && (mac || settings.trackpad) :
         permission === 'media' && 'mediaTypes' in details && details.mediaTypes?.join() === 'audio'));
     session.defaultSession.setPermissionCheckHandler((_page, permission) =>
-      isLocked(state) ? permission === 'pointerLock' && settings.trackpad : permission === 'media');
+      isLocked(state) ? permission === 'pointerLock' && (mac || settings.trackpad) : permission === 'media');
     serveFiles();
     const tell = (status: LockStatus): void => send('lock', status);
     lock = new SystemLock(

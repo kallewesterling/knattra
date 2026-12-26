@@ -4,13 +4,14 @@ import { join } from 'node:path';
 import type { LockStatus } from '../shared/messages';
 
 const HELPERS = join(__dirname, '../../lock').replace('app.asar', 'app.asar.unpacked');
+const ANSWERS: readonly LockStatus[] = ['ready', 'partial', 'permission', 'kiosk'];
 /** A helper that has not locked after this long never will. */
 const PATIENCE_MS = 5000;
 
 /**
- * Where this system's lock helper is, or would be, or undefined if none is planned. Only Hyprland has one so far.
+ * Where this system's lock helper is, or undefined if there is none.
  *
- * Every helper takes the same commands. `check` prints ready, partial or failed. `hold PID VOLUME [touchpad]` locks,
+ * Every helper takes the same commands. `check` prints how well it can lock. `hold PID VOLUME [touchpad]` locks,
  * prints "locked", stays until its stdin closes, and then puts everything back. `restore` ends a lock that was left.
  */
 export function helperFor(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): string | undefined {
@@ -23,7 +24,7 @@ export function helperFor(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): st
 export class SystemLock {
   readonly available: boolean;
   /** What to tell the adult before anything has been locked. */
-  readonly status: LockStatus;
+  status: LockStatus;
   /** The helper in use. One that has been let go is no longer here, though it may still be restoring. */
   private child: ChildProcess | undefined;
   private leaving: Promise<void> = Promise.resolve();
@@ -37,8 +38,18 @@ export class SystemLock {
     }
     // A lock whose app and script were both killed may have left the desktop locked.
     this.restore();
-    const said = spawnSync(helper, ['check'], { timeout: PATIENCE_MS }).stdout?.toString().trim();
-    this.status = said === 'ready' || said === 'partial' ? said : 'failed';
+    this.status = this.look('check');
+  }
+  private look(command: 'check' | 'ask'): LockStatus {
+    const said = spawnSync(this.helper, [command], { timeout: PATIENCE_MS }).stdout?.toString().trim();
+    return ANSWERS.find((one) => one === said) ?? 'failed';
+  }
+  /** The adult may have allowed the lock, or taken it back, since it was last looked at. True if anything changed. */
+  refresh(ask = false): boolean {
+    if (this.status !== 'permission' && this.status !== 'ready') return false;
+    const before = this.status;
+    this.status = this.look(ask ? 'ask' : 'check');
+    return this.status !== before;
   }
   private restore(): void {
     spawnSync(this.helper, ['restore'], { timeout: PATIENCE_MS });

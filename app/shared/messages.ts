@@ -5,8 +5,9 @@ import type { Settings } from './settings';
     `goodnight` is the quick sunset after the exit word, and `dark` the black screen it ends in. */
 export type AppState = 'setup' | 'locking' | 'play' | 'winddown' | 'night' | 'goodnight' | 'dark';
 /** What keeps the desktop's own shortcuts away: working, working but for the volume or notifications,
-    not made for this system, failed, or a web page, which can never have one. */
-export type LockStatus = 'ready' | 'partial' | 'missing' | 'failed' | 'web';
+    not made for this system, failed, or a web page, which can never have one. On a Mac also: waiting for the
+    adult to allow it, or from the App Store, which has only what the system gives every app. */
+export type LockStatus = 'ready' | 'partial' | 'missing' | 'failed' | 'web' | 'permission' | 'kiosk';
 
 /** A newer version of the app. `ready` is put in place when the app quits. */
 export type UpdateStatus = { is: 'none' | 'ready' | 'failed' } | { is: 'available'; version: string } | { is: 'fetching'; percent: number };
@@ -21,6 +22,8 @@ export interface Bridge {
   onUpdate(listener: (status: UpdateStatus) => void): void;
   /** Fetch the newer version and start it. */
   update(): void;
+  /** Have macOS ask the adult to allow the lock. */
+  allow(): void;
   /** Say that the listeners are in place; the state and the lock status come in reply. */
   ready(): void;
   start(): void;
@@ -35,6 +38,8 @@ export interface Bridge {
   record(id: string, sound: ArrayBuffer | null): Promise<boolean>;
   /** Speeds up the session clock in tests. */
   timeScale: number;
+  /** Keep the pointer inside the page while locked, whatever is chosen: a Mac does things when it touches the edge. */
+  grab?: boolean;
   /** Tests and tries: this weather comes at once and stays. */
   weather?: string;
   /** On a web page there is no system volume to set, nowhere to keep recordings, and maybe no keyboard. */
