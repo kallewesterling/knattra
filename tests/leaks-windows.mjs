@@ -196,7 +196,9 @@ async function launch() {
     await wait(700);
   }
   await page.evaluate(() => { window.keys = []; addEventListener('keydown', (one) => window.keys.push(one.code), true); });
-  return { app, page, gone: new Promise((done) => app.once('close', done)) };
+  // Playwright's own process is only the shell that started the app here.
+  const pid = await app.evaluate(() => process.pid);
+  return { app, page, end: () => process.kill(pid, 'SIGKILL'), gone: new Promise((done) => app.once('close', done)) };
 }
 const state = (page) => page.evaluate(() => document.body.dataset.state);
 const inState = (page, name) => page.waitForSelector(`body[data-state=${name}]`);
@@ -287,15 +289,15 @@ async function endings() {
   await inState(one.page, 'setup');
   await wait(1000);
   assert.ok(await one.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen()), 'the start panel is not fullscreen after play');
-  one.app.process().kill('SIGKILL');
+  one.end();
   await free('two-key hold');
   one = await start();
-  one.app.process().kill('SIGKILL');
+  one.end();
   await free('the app killed');
   one = await start();
   close('knattra-lock');
   await inState(one.page, 'setup');
-  one.app.process().kill('SIGKILL');
+  one.end();
   await free('the lock helper killed');
   one = await start();
   await ask('key', 2000, CTRL, ALT, SHIFT, ESC);
