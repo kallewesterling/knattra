@@ -83,8 +83,9 @@ const TRIES = [
   ['Browser key', key(0xac)],
   ['Mail key', key(0xb4)],
   ['Calculator key', key(0xb7)],
-  ['A click in the middle', () => ask('click', 500, 400)],
-  ['A right click', () => ask('right', 500, 400)],
+  // Unlocked, these two would land on GitHub's own console, which stops while text in it is marked.
+  ['A click in the middle', () => ask('click', 500, 400), true],
+  ['A right click', () => ask('right', 500, 400), true],
   ['A click at the bottom', () => ask('click', 512, 760)],
   ['A click in the corner (the desktop)', () => ask('click', 5000, 5000)],
   ['Win+L (lock the computer)', key(WIN, letter('L')), true],
