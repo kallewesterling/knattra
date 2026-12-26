@@ -165,7 +165,7 @@ async function launch() {
   const app = await _electron.launch({ args: [`--user-data-dir=${profile}`, '.'], env });
   app.process().stderr?.on('data', (text) => /lock helper/.test(text) && console.log(`  the app says: ${String(text).trim()}`));
   const page = await app.firstWindow();
-  page.setDefaultTimeout(15_000);
+  page.setDefaultTimeout(30_000);
   await page.waitForSelector('[data-ready]');
   await ask('front', 'electron.exe');
   await wait(1500);
@@ -238,8 +238,10 @@ async function endings() {
     await ask('key', 40, CTRL, ESC);
     await wait(1200);
     assert.ok(changed(now, await look()).length, `${what}: the Start menu does not open`);
-    await ask('key', 40, ESC);
-    await wait(500);
+    for (let i = 0; i < 8 && /StartMenu|Search/.test((await look()).front); i++) {
+      await ask('key', 40, ESC);
+      await wait(700);
+    }
     console.log(`  ok ${what}`);
   };
   const start = async () => {

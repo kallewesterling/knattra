@@ -66,7 +66,7 @@ jobs:
           Start-Process -Wait older/Knattra-Setup.exe /S
           $app = "$env:LOCALAPPDATA\Programs\Knattra\Knattra.exe"
           $server = Start-Process -PassThru -WindowStyle Hidden python '-I -m http.server 8842 --bind 127.0.0.1 --directory release'
-          Start-Sleep 2
+          for ($i = 0; $i -lt 30; $i++) { try { Invoke-WebRequest http://127.0.0.1:8842/latest.yml | Out-Null; break } catch { Start-Sleep 1 } }
           node tests/package.mjs $app update
           if ($LASTEXITCODE) { exit 1 }
           $want = (Get-Content package.json | ConvertFrom-Json).version
