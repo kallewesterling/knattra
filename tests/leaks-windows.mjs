@@ -159,6 +159,7 @@ async function launch() {
   writeFileSync(join(profile, 'settings.json'), JSON.stringify({ volume: 35 }));
   const env = { ...process.env };
   delete env.KNATTRA_NO_LOCK;
+  env.KNATTRA_LOCK_LOG = '1';
   const app = await _electron.launch({ args: [`--user-data-dir=${profile}`, '.'], env });
   app.process().stderr?.on('data', (text) => /lock helper/.test(text) && console.log(`  the app says: ${String(text).trim()}`));
   const page = await app.firstWindow();

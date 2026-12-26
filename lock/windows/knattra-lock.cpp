@@ -287,10 +287,22 @@ static void focus() {
   SetForegroundWindow(to);
 }
 
+/** For finding out what is slow: KNATTRA_LOCK_LOG=1 */
+static void note(const char *what) {
+  static const bool wanted = GetEnvironmentVariableW(L"KNATTRA_LOCK_LOG", nullptr, 0) > 0;
+  static const ULONGLONG start = GetTickCount64();
+  if (!wanted) return;
+  std::string line = "lock helper " + std::to_string(GetTickCount64() - start) + " ms: " + what + "\n";
+  DWORD done;
+  WriteFile(GetStdHandle(STD_ERROR_HANDLE), line.data(), (DWORD)line.size(), &done, nullptr);
+}
+
 static int hold(float volume, bool sets) {
+  note("begins");
   mainThread = GetCurrentThreadId();
   app = OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE, FALSE, appPid);
   restore();
+  note("restored");
   readKeys();
   saved.keys = true;
   saved.sticky = sticky.dwFlags;
@@ -299,16 +311,19 @@ static int hold(float volume, bool sets) {
   // A slow hook lets keys through.
   SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS);
   SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+  note("keys read");
   // The app writes down how this ended.
   int why = !app ? 10 : !save() ? 11 : 0;
   // Before the hooks: Windows passes every key to them first, and would wait for this thread while it waits for Windows.
   if (!why) writeKeys(saved.sticky & ~SKF_HOTKEYACTIVE, saved.toggle & ~TKF_HOTKEYACTIVE, saved.filter & ~FKF_HOTKEYACTIVE);
+  note("keys set");
   if (!why && !hook()) why = 12;
   if (why) {
     restore();
     say("failed");
     return why;
   }
+  note("hooked");
   // A modifier that is down since before the lock would make shortcuts of the child's keys.
   bool first = true;
   for (WORD key : std::initializer_list<WORD>{VK_LSHIFT, VK_RSHIFT, VK_LCONTROL, VK_RCONTROL, VK_LMENU, VK_RMENU, VK_LWIN, VK_RWIN}) {
@@ -317,6 +332,7 @@ static int hold(float volume, bool sets) {
     first = false;
     press(key, false);
   }
+  note("modifiers up");
   // However the app ends, its end of stdin closes.
   std::thread([] {
     char bytes[64];
@@ -344,6 +360,7 @@ static int hold(float volume, bool sets) {
     CoUninitialize();
   });
   SetTimer(nullptr, 0, 2000, [](HWND, UINT, UINT_PTR, DWORD) { if (!hook()) PostQuitMessage(13); });
+  note("ready");
   say("locked");
   MSG message;
   while (GetMessageW(&message, nullptr, 0, 0) > 0) {

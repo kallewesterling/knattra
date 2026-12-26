@@ -67,10 +67,13 @@ export class SystemLock {
       stdio: ['pipe', 'pipe', 'inherit'], detached: true,
     });
     this.child = child;
-    const late = setTimeout(() => child.kill('SIGKILL'), PATIENCE_MS);
+    // Not at once: if this process has been busy, the answer may be there and not read yet.
+    const late = setTimeout(() => setImmediate(() => heard || child.kill('SIGKILL')), PATIENCE_MS);
+    let heard = false;
     child.stdin.on('error', () => {});
     child.stdout.on('data', (text: Buffer) => {
       if (!text.includes('locked')) return;
+      heard = true;
       clearTimeout(late);
       if (this.child === child) this.onLocked();
     });
