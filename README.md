@@ -135,8 +135,11 @@ release, before it is published. Without the last two, installed Mac apps are no
 
 `release.yml` makes it too, on one of GitHub's Windows computers, after the leak test there has passed.
 
-`mac.yml` builds and tries the app on GitHub's Macs, for pull requests that touch the main process, the lock or the
-packaging. It runs the leak test with and without the permission, and keeps pictures of each shortcut for a week.
+### Checks for the Mac and Windows
+
+`mac.yml` and `windows.yml` build and try the app on GitHub's computers, for pull requests that touch the main process, the
+lock or the packaging. They run the leak test (on the Mac with and without the permission) and keep pictures of each shortcut
+for a week. `windows.yml` also installs the app without administrator rights, updates it from an older version and removes it.
 
 ## Test
 

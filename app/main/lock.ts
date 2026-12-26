@@ -5,8 +5,9 @@ import type { LockStatus } from '../shared/messages';
 
 const HELPERS = join(__dirname, '../../lock').replace('app.asar', 'app.asar.unpacked');
 const ANSWERS: readonly LockStatus[] = ['ready', 'partial', 'permission'];
-/** A helper that has not locked after this long never will. */
-const PATIENCE_MS = 5000;
+/** A helper that has not locked after this long never will. A busy Windows computer can take more than five seconds to
+    start any program. */
+const PATIENCE_MS = process.platform === 'win32' ? 20_000 : 5000;
 
 /**
  * Where this system's lock helper is, or undefined if there is none.

@@ -147,8 +147,8 @@ static void restore() {
 /** Marks the keys that this program presses itself. */
 static const ULONG_PTR OURS = 0x4B4E4154;
 static const UINT PRESS = WM_APP + 1;
-/** Keys that Windows has given to nothing (0x97 to 0x9B), at the places of F13 to F17 on a keyboard. The real F16 brings
-    up the screen for shutting down. The app sees a key it knows no place for, and answers it like any other. */
+/** Keys that Windows has given to nothing (0x97 to 0x9B), at the places of F13 to F17 on a keyboard. The real F13 to F17
+    can be shortcuts in other programs. The app sees a key it knows no place for, and answers it like any other. */
 enum : WORD { AS_SHIFT = 0x97, AS_CTRL, AS_ALT, AS_WIN, AS_OTHER };
 static const WORD F13_PLACE = 0x64;
 
