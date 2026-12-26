@@ -99,7 +99,7 @@ export class Setup {
     }
     if (status === 'web') {
       // To the page and not the file: it says how to install it and what it needs.
-      const get = el('a', { href: 'https://github.com/kallewesterling/knattra/releases/latest', target: '_blank', rel: 'noopener', textContent: 'Hämta appen för Mac eller Linux' });
+      const get = el('a', { href: 'https://github.com/kallewesterling/knattra/releases/latest', target: '_blank', rel: 'noopener', textContent: 'Hämta appen för Mac, Windows eller Linux' });
       this.notice.append(' ', get, '. På Linux fungerar låset bara med skrivbordet Hyprland.');
     }
   }

@@ -4,7 +4,7 @@ productName: Knattra
 # No version in the name, so that the link to the newest one never changes.
 artifactName: Knattra.${ext}
 directories: { output: release, buildResources: build }
-files: [dist/**, '!dist/renderer/assets/*.ogg', app/assets/audio/**, lock/**, '!lock/**/*.swift', package.json]
+files: [dist/**, '!dist/renderer/assets/*.ogg', app/assets/audio/**, lock/**, '!lock/**/*.swift', '!lock/**/*.cpp', package.json]
 # The lock is a program that the system runs, so it must be a file of its own.
 asarUnpack: [lock/**]
 extraResources:
@@ -27,6 +27,9 @@ mac:
   extendInfo: { NSMicrophoneUsageDescription: Så att du kan spela in din egen röst. Inspelningarna stannar på datorn. }
 # Not signed itself: macOS then wants Apple's approval of the dmg too, and it is the app inside that has it.
 dmg: { title: Knattra, sign: false }
+# Installs in the user's own folder and never asks for an administrator. Not signed, so Windows warns about it (README).
+win: { target: [{ target: nsis, arch: [x64] }], icon: build/icon.png, electronLanguages: [sv, en-US], requestedExecutionLevel: asInvoker }
+nsis: { artifactName: Knattra-Setup.exe, oneClick: true, perMachine: false, allowElevation: false, packElevateHelper: false }
 # The older runtime needs libfuse2, which Arch and new Ubuntu do not come with.
 toolsets: { appimage: 1.0.3 }
 # Nobody can make the app run other code than its own.

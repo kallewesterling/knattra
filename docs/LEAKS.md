@@ -78,4 +78,34 @@ panel), and the emergency key.
 
 ## Windows 11
 
-Milestone M6. Not tried, and there is no lock for it yet.
+2026-12-26, version 0.3.0, Electron 45, `npm run leaks:windows` on GitHub's computers: Windows 11 Enterprise 25H2 (on ARM, where the
+x64 lock helper is emulated) and Windows Server 2025 (x64). The key presses are made by a program and come in where a keyboard's do. Each
+of the two systems gets 76 tries. While nothing was locked, 43 of the 67 that could be tried did something the test can see.
+
+| Try | Result |
+|---|---|
+| The Windows key alone, and with every letter that does something, 1, Tab, the arrows, Home, full stop, plus and Space | held |
+| Win+Ctrl+D, Enter and O, Win+Shift+S, the Office and Copilot keys | held |
+| Win+G, Win+Alt+R and Win+Alt+Print Screen (Xbox Game Bar) | held: Windows starts the Game Bar whatever is held back, and the lock ends it before it is seen |
+| Alt+Tab, Alt+Escape, Alt+Space, Alt+F4, Ctrl+Escape, Ctrl+Shift+Escape (Task Manager), F10, F11, the menu key | held |
+| Ctrl+W, Ctrl+R, Ctrl+Shift+I | held |
+| Print Screen, also with Alt | held |
+| Sticky, Filter, Toggle and Mouse Keys, high contrast, Caps Lock, Num Lock | held |
+| The volume, play, browser, mail and calculator keys | held. Whether the volume is set and put back is not tried: these computers have no sound |
+| Clicks, also at the taskbar and in the corner that shows the desktop | held |
+| Win+L made by a program | held |
+| Emergency key: Ctrl+Alt+Shift+Escape, three seconds | works, and not before the time is up |
+| Win+L on a real keyboard | – (Windows may lock the screen all the same; spec §7.3) |
+| Ctrl+Alt+Del | – (cannot be blocked; spec §7.3) |
+| Touchpad gestures with three and four fingers, swipes on a touchscreen | – (no program can make one. README: switch the gestures off) |
+| The power key, closing the lid | – (cannot be blocked) |
+| Notifications during play | – (not held back) |
+| Windows 10 | – |
+
+On a computer without a graphics card, keys can be slow for some seconds after each Game Bar shortcut, the exit word too: up to 11 seconds in
+24 tries on GitHub's computers, and once more than 30. With the drawing stopped it was a third of a second at most.
+Typed 236 times there, the exit word was missed 7 times, each time because the computer let more than two seconds pass between two letters.
+Typed again, it works.
+
+The shortcut for Sticky Keys was back, and shortcuts worked again, after the two-key hold, `kill -9` on the app, `kill -9` on the lock helper (the
+app then goes to the start panel), and the emergency key.

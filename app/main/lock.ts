@@ -5,8 +5,9 @@ import type { LockStatus } from '../shared/messages';
 
 const HELPERS = join(__dirname, '../../lock').replace('app.asar', 'app.asar.unpacked');
 const ANSWERS: readonly LockStatus[] = ['ready', 'partial', 'permission'];
-/** A helper that has not locked after this long never will. */
-const PATIENCE_MS = 5000;
+/** A helper that has not locked after this long never will. A busy Windows computer can take more than five seconds to
+    start any program. */
+const PATIENCE_MS = process.platform === 'win32' ? 20_000 : 5000;
 
 /**
  * Where this system's lock helper is, or undefined if there is none.
@@ -17,6 +18,7 @@ const PATIENCE_MS = 5000;
 export function helperFor(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): string | undefined {
   if (platform === 'linux' && env.HYPRLAND_INSTANCE_SIGNATURE) return join(HELPERS, 'hyprland/knattra-lock');
   if (platform === 'darwin') return join(HELPERS, 'macos/knattra-lock');
+  if (platform === 'win32') return join(HELPERS, 'windows/knattra-lock.exe');
   return undefined;
 }
 
@@ -66,18 +68,22 @@ export class SystemLock {
       stdio: ['pipe', 'pipe', 'inherit'], detached: true,
     });
     this.child = child;
-    const late = setTimeout(() => child.kill('SIGKILL'), PATIENCE_MS);
+    // Not at once: if this process has been busy, the answer may be there and not read yet.
+    const late = setTimeout(() => setImmediate(() => heard || child.kill('SIGKILL')), PATIENCE_MS);
+    let heard = false;
     child.stdin.on('error', () => {});
     child.stdout.on('data', (text: Buffer) => {
       if (!text.includes('locked')) return;
+      heard = true;
       clearTimeout(late);
       if (this.child === child) this.onLocked();
     });
     this.leaving = new Promise((done) => {
-      const ended = (): void => {
+      const ended = (why: number | null | Error, signal?: string): void => {
         clearTimeout(late);
         // Only the helper in use can have failed. One that was let go has just finished.
         if (this.child === child) {
+          console.error('The lock helper ended by itself:', why ?? signal);
           this.child = undefined;
           this.wanted = false;
           this.restore();

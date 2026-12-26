@@ -52,17 +52,25 @@ function advance(event: StateEvent): void {
   if (broken && !isLocked(state)) return app.quit();
   stateAt = performance.now();
   const locked = isLocked(state);
+  const timed = (what: string): void => { if (process.env.KNATTRA_LOCK_LOG) console.error(`main: ${what} ${Math.round(performance.now() - stateAt)} ms after ${state}`); };
   if (locked) void lock.engage(settings.volume, settings.trackpad);
   else lock.release();
   runClock();
+  timed('engaged');
   win.setKiosk(locked);
+  timed('kiosk');
+  // On Windows the end of kiosk mode is the end of fullscreen too.
+  if (!locked && process.platform === 'win32') win.setFullScreen(true);
   win.setAlwaysOnTop(locked, 'screen-saver');
+  timed('on top');
   if (isLit(state) && awake === undefined) {
     awake = powerSaveBlocker.start('prevent-display-sleep');
   } else if (!isLit(state) && awake !== undefined) {
     powerSaveBlocker.stop(awake);
     awake = undefined;
   }
+  timed('awake');
+  if (process.env.KNATTRA_LOCK_LOG) setImmediate(() => timed('free'));
   sendState();
   if (state === 'locking' && !lock.available) advance('locked'); // nothing to wait for
 }
@@ -209,7 +217,7 @@ function createWindow(): void {
   win.on('blur', () => {
     exits.clear();
     syncHold();
-    // On a Mac nothing else gives the keyboard back. On Hyprland the lock helper does.
+    // On a Mac nothing else gives the keyboard back. On Hyprland and Windows the lock helper does.
     if (mac && isLocked(state)) {
       app.focus({ steal: true });
       win.focus();
@@ -265,7 +273,7 @@ if (!app.requestSingleInstanceLock()) {
       () => {
         tell(lock.status);
         // The key-ups of the hold that locked it can be lost while the screen and the keyboard change hands.
-        if (mac) exits.clear();
+        if (process.platform !== 'linux') exits.clear();
         advance('locked');
       },
       () => {
