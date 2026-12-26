@@ -11,6 +11,9 @@ Results: **held** (nothing happened), **leaked** (say what happened), or **–**
 and as the finished app (`KNATTRA_APP=release/Knattra.AppImage`), with the same results. A control press of a volume key before locking did change
 the volume, so the test can see a leak.
 
+2026-12-26, version 0.2.0, whose lock code is shared with macOS: the same results, from the code and from the
+finished app in the draft release. The desktop was as before after both.
+
 | Try | Result |
 |---|---|
 | All of the desktop's own keyboard shortcuts, as listed by Hyprland | held |
@@ -38,7 +41,7 @@ Shortcuts, keymap, layout, volume, mute, pointer and notifications were as befor
 | Exit word, then Escape in the dark | 0.4 s after Escape; locked until then |
 | Exit word twice | 0.3 s |
 | Two-key hold | 0.1 s |
-| App crash (SIGSEGV) | 1.9 s |
+| App crash (SIGSEGV) | 1.7 to 2.7 s |
 | `kill -9` on the app | 0.4 s |
 | `kill -9` on the lock script | 0.3 s, and the app goes back to the start panel |
 | Hyprland config reload during play | locks again within about a second; 0.3 s after the exit word twice |
