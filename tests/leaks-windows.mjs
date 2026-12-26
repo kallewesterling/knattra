@@ -155,6 +155,13 @@ async function standIns() {
   console.log('ok stand-ins');
 }
 
+async function closeStart() {
+  for (let i = 0; i < 8 && /StartMenu|Search/.test((await look()).front); i++) {
+    await ask('key', 40, ESC);
+    await wait(700);
+  }
+}
+
 let run = 0;
 async function launch() {
   const profile = join(folder, `profile-${++run}`);
@@ -239,10 +246,7 @@ async function endings() {
     await ask('key', 40, CTRL, ESC);
     await wait(1200);
     assert.ok(changed(now, await look()).length, `${what}: the Start menu does not open`);
-    for (let i = 0; i < 8 && /StartMenu|Search/.test((await look()).front); i++) {
-      await ask('key', 40, ESC);
-      await wait(700);
-    }
+    await closeStart();
     console.log(`  ok ${what}`);
   };
   const start = async () => {
@@ -282,6 +286,10 @@ async function endings() {
 try {
   console.log(version(), release(), process.arch, await look());
   if (camera) await picture('start'); // the first one takes long
+  close('wsl'); // GitHub's Windows 11 starts with these two open
+  await closeStart();
+  await ask('key', 40, WIN, letter('M'));
+  await wait(1000);
   const leaks = await shortcuts();
   console.log(`${leaks} of ${TRIES.length} leaked`);
   if (part !== 1) {
