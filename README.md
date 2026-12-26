@@ -3,7 +3,7 @@
 A fullscreen toy for a one- to three-year-old sitting at a laptop with an adult. Every key press
 makes one gentle thing happen, and no key press should reach the rest of the computer.
 
-**Status:** M1 to M5 are built. The lock works on Hyprland and on macOS
+**Status:** M1 to M5 are built. The lock works on Hyprland, macOS and Windows
 ([docs/LEAKS.md](docs/LEAKS.md)). On other systems nothing holds back the desktop's own shortcuts, and
 the start panel says so. No child has tried it yet.
 
@@ -21,6 +21,17 @@ missing its permission: do not leave a child alone with it then.
 It is not in the App Store. Apps there may not have that permission, and without it a child can open Notes, Control
 Centre and the question about logging out in the middle of play.
 
+### Windows
+
+`Knattra-Setup.exe` from the same page, for Windows 10 or 11 on an ordinary PC (x64). Open it: it installs in your own folder and
+starts. It never asks for an administrator. Remove it like any other app, under Installed apps.
+
+It is not signed, so Windows says that it protected your PC. Press More info, then Run anyway. A computer with Smart App
+Control, or one that a school or workplace looks after, may refuse it altogether.
+
+**Touchpads:** swipes with three or four fingers belong to Windows and have not been tried. Switch them off before a child
+plays: Settings, Bluetooth & devices, Touchpad.
+
 ### Linux
 
 For Linux on an ordinary PC (x64): `Knattra.AppImage` from the [newest release](https://github.com/kallewesterling/knattra/releases/latest).
@@ -36,7 +47,7 @@ On Linux the lock works on Hyprland only, and needs the tools in the table below
 ### Updates
 
 When the start panel opens, the app asks GitHub if there is a newer version. If there is, the panel offers it. Nothing is fetched until you press
-Uppdatera, and never during play. There is no download for Windows, as there is no lock for it yet.
+Uppdatera, and never during play. 
 
 ## Run from the code
 
@@ -46,6 +57,7 @@ Needs Node 22.18 or newer. The first start downloads Electron (about 275 MB unpa
 |---|---|
 | The lock | Hyprland with `hyprctl eval` (tested on 0.57.2), `jq`, `awk` and `realpath`. With `wpctl` it can set the volume, and with `omarchy-shell` hold back notifications; the start panel says if one is missing |
 | The lock on a Mac | Xcode's command line tools, which compile it |
+| The lock on Windows | Visual Studio's build tools with C++, which compile it |
 | `npm run leaks` | Python 3, access to `/dev/uinput`, `notify-send`, `brightnessctl`, `pidof` |
 | `tools/make-audio.mts` | `ffmpeg` with libopus, and a login: `npx elevenlabs auth login` |
 
@@ -119,6 +131,10 @@ GitHub cannot make it, as it is signed with a certificate that is on Mario's Mac
 `npm ci && tools/release-mac.sh`. Then put `release/Knattra.dmg`, `release/Knattra.zip` and `release/latest-mac.yml` in the draft
 release, before it is published. Without the last two, installed Mac apps are not offered the new version.
 
+### The Windows download
+
+`release.yml` makes it too, on one of GitHub's Windows computers, after the leak test there has passed.
+
 `mac.yml` builds and tries the app on GitHub's Macs, for pull requests that touch the main process, the lock or the
 packaging. It runs the leak test with and without the permission, and keeps pictures of each shortcut for a week.
 
@@ -138,6 +154,7 @@ graphics card.
 ```
 npm run leaks      # Hyprland: takes over the screen for about four minutes
 npm run leaks:mac  # a Mac: about five minutes; what runs it needs the Accessibility permission. GitHub runs it too
+npm run leaks:windows  # Windows: about five minutes. GitHub runs it too
 ```
 
 This one uses the real lock and a virtual keyboard in the kernel. It presses every shortcut the
@@ -153,7 +170,8 @@ checks the web version; give it the address of a subfolder to try that too. `KNA
 - `app/renderer/` — the page: `core/` keys and sound, `world/` models and light, `scenes/`, `setup/`
   (`npm run models` shows every model on one page)
 - `app/assets/audio/` — voice and animal sounds, made once by `tools/make-audio.mts` with ElevenLabs
-- `lock/hyprland/knattra-lock` — keeps the desktop away from the keyboard and touchpad. `lock/macos/knattra-lock.swift` does it on a Mac.
+- `lock/hyprland/knattra-lock` — keeps the desktop away from the keyboard and touchpad. `lock/macos/knattra-lock.swift` does it on a Mac,
+  and `lock/windows/knattra-lock.cpp` on Windows.
   `app/main/lock.ts` says what a lock helper must do
 - `app/shared/` — the state machine, the two ways out, settings, words and voice lines, used by Electron and the browser preview
 - `electron-builder.yml`, `build/` — how the download is made, and its icon

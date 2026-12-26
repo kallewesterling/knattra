@@ -59,6 +59,14 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
+      - name: No first-run questions on top of the desktop
+        shell: pwsh
+        run: |
+          reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\OOBE /v DisablePrivacyExperience /t REG_DWORD /d 1 /f
+          Stop-Process -Force -ErrorAction SilentlyContinue -Name WWAHost, SystemPropertiesPerformance, explorer
+          Start-Sleep 5
+          if (!(Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 5 }
+          exit 0
       - run: mkdir pictures && npm run leaks:windows
         shell: cmd
         env:

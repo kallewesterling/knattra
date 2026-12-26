@@ -251,11 +251,19 @@ try {
   await endings();
   assert.equal(leaks, 0, 'something leaked');
   console.log('ok leaks-windows');
+} catch (error) {
+  console.error(error);
+  console.error('on the screen:', await look());
+  await picture('failed');
+  process.exitCode = 1;
 } finally {
   writeFileSync('leaks-windows.json', JSON.stringify(results, null, 1));
   camera?.kill();
   hand.kill();
-  await wait(300);
-  rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+  close('electron', 'knattra-lock');
+  await wait(1000);
+  try {
+    rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+  } catch { /* the system's temporary folder */ }
 }
 process.exit();
