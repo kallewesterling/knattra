@@ -172,7 +172,7 @@ const turns = (): boolean => settings.trackpad && (state === 'play' || state ===
 /** Holds the pointer inside the page, so that it can go on for ever and never reaches anything else.
     Escape lets go of it, so ask again now and then. */
 function grab(): void {
-  if (!settings.trackpad || !document.documentElement.requestPointerLock || state === 'setup' || document.pointerLockElement || performance.now() - grabbed < 1500) return;
+  if (!(settings.trackpad || bridge.grab) || !document.documentElement.requestPointerLock || state === 'setup' || document.pointerLockElement || performance.now() - grabbed < 1500) return;
   grabbed = performance.now();
   void Promise.resolve(document.documentElement.requestPointerLock()).catch(() => {});
 }

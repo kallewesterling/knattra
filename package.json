@@ -1,6 +1,6 @@
 {
   "name": "knattra",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "engines": {
     "node": ">=22.18"
@@ -10,7 +10,7 @@
   "main": "dist/main/main.js",
   "desktopName": "knattra.desktop",
   "scripts": {
-    "build": "tsc -p app/main && vite build",
+    "build": "tsc -p app/main && vite build && node tools/mac-lock.mjs",
     "start": "npm run build && electron .",
     "models": "vite app/renderer",
     "preview": "vite build && vite preview",
@@ -18,7 +18,9 @@
     "test": "vitest run",
     "storm": "npm run build && node tests/storm.mjs",
     "leaks": "npm run build && python3 tests/leaks.py",
-    "package": "npm run build && electron-builder --linux --publish never"
+    "leaks:mac": "npm run build && node tests/leaks-mac.mjs",
+    "package": "npm run build && electron-builder --linux --publish never",
+    "package:mac": "npm run build && electron-builder --publish never --mac"
   },
   "devDependencies": {
     "@elevenlabs/cli": "1.21.0",

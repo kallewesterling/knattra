@@ -8,6 +8,7 @@ const bridge: Bridge = {
   onUpdate: (listener) => void ipcRenderer.on('update', (_e, status: UpdateStatus) => listener(status)),
   update: () => ipcRenderer.send('update'),
   ready: () => ipcRenderer.send('ready'),
+  allow: () => ipcRenderer.send('allow'),
   start: () => ipcRenderer.send('start'),
   quit: () => ipcRenderer.send('quit'),
   load: () => ipcRenderer.invoke('load'),
@@ -16,6 +17,7 @@ const bridge: Bridge = {
   recorded: () => ipcRenderer.invoke('recorded'),
   record: (id, sound) => ipcRenderer.invoke('record', id, sound),
   timeScale: Number(process.argv.find((arg) => arg.startsWith('--time-scale='))?.slice(13) ?? 1),
+  grab: process.argv.includes('--grab'),
   weather: process.argv.find((arg) => arg.startsWith('--weather='))?.slice(10),
 };
 

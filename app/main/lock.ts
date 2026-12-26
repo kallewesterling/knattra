@@ -3,30 +3,53 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { LockStatus } from '../shared/messages';
 
-const HELPER = join(__dirname, '../../lock/hyprland/knattra-lock').replace('app.asar', 'app.asar.unpacked');
+const HELPERS = join(__dirname, '../../lock').replace('app.asar', 'app.asar.unpacked');
+const ANSWERS: readonly LockStatus[] = ['ready', 'partial', 'permission'];
 /** A helper that has not locked after this long never will. */
 const PATIENCE_MS = 5000;
 
-/** Runs the system's lock helper while the app is locked. Only Hyprland has one so far. */
+/**
+ * Where this system's lock helper is, or undefined if there is none.
+ *
+ * Every helper takes the same commands. `check` prints how well it can lock. `hold PID VOLUME [touchpad]` locks,
+ * prints "locked", stays until its stdin closes, and then puts everything back. `restore` ends a lock that was left.
+ */
+export function helperFor(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): string | undefined {
+  if (platform === 'linux' && env.HYPRLAND_INSTANCE_SIGNATURE) return join(HELPERS, 'hyprland/knattra-lock');
+  if (platform === 'darwin') return join(HELPERS, 'macos/knattra-lock');
+  return undefined;
+}
+
+/** Runs the system's lock helper while the app is locked. */
 export class SystemLock {
   readonly available: boolean;
   /** What to tell the adult before anything has been locked. */
-  readonly status: LockStatus;
+  status: LockStatus;
   /** The helper in use. One that has been let go is no longer here, though it may still be restoring. */
   private child: ChildProcess | undefined;
   private leaving: Promise<void> = Promise.resolve();
   private wanted = false;
 
-  constructor(private onLocked: () => void, private onFailed: () => void, private helper = HELPER) {
-    this.available = Boolean(process.env.HYPRLAND_INSTANCE_SIGNATURE) && !process.env.KNATTRA_NO_LOCK && existsSync(helper);
+  constructor(private onLocked: () => void, private onFailed: () => void, private helper = helperFor(process.platform, process.env) ?? '') {
+    this.available = !process.env.KNATTRA_NO_LOCK && existsSync(helper);
     if (!this.available) {
       this.status = 'missing';
       return;
     }
     // A lock whose app and script were both killed may have left the desktop locked.
     this.restore();
-    const said = spawnSync(helper, ['check'], { timeout: PATIENCE_MS }).stdout?.toString().trim();
-    this.status = said === 'ready' || said === 'partial' ? said : 'failed';
+    this.status = this.look('check');
+  }
+  private look(command: 'check' | 'ask'): LockStatus {
+    const said = spawnSync(this.helper, [command], { timeout: PATIENCE_MS }).stdout?.toString().trim();
+    return ANSWERS.find((one) => one === said) ?? 'failed';
+  }
+  /** The adult may have allowed the lock, or taken it back, since it was last looked at. True if anything changed. */
+  refresh(ask = false): boolean {
+    if (this.status !== 'permission' && this.status !== 'ready') return false;
+    const before = this.status;
+    this.status = this.look(ask ? 'ask' : 'check');
+    return this.status !== before;
   }
   private restore(): void {
     spawnSync(this.helper, ['restore'], { timeout: PATIENCE_MS });

@@ -1,0 +1,58 @@
+# Builds the app on a Mac, sees that it starts, plays and ends, and tries the lock with every shortcut (docs/LEAKS.md).
+# Nothing here ends up in a release: that is signed on a Mac with the certificate (README).
+name: Mac test build
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [app/main/**, app/shared/**, lock/**, tests/package.mjs, tests/leaks-mac.mjs, tests/mac-hand.swift, tools/mac-lock.mjs, electron-builder.yml, package-lock.json, .github/workflows/mac.yml]
+permissions:
+  contents: read
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-latest # Apple silicon
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      # "-" signs it without an Apple account, as Apple silicon runs no unsigned app.
+      - run: npm run package:mac -- dir --arm64 -c.mac.identity=- -c.mac.hardenedRuntime=false
+        env:
+          CSC_FOR_PULL_REQUEST: true # there is no certificate here to protect
+      - name: The signature holds
+        run: codesign --verify --deep --strict release/mac-arm64/Knattra.app
+      - name: The finished app starts, plays and ends
+        run: node tests/package.mjs release/mac-arm64/Knattra.app/Contents/MacOS/Knattra
+  leaks:
+    strategy:
+      fail-fast: false
+      matrix: { mode: [allowed, refused] }
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: mkdir pictures && npm run leaks:mac ${{ matrix.mode }}
+        env:
+          KNATTRA_PICTURES: pictures
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: leaks-${{ matrix.mode }}
+          path: |
+            pictures
+            leaks-mac.json
+          retention-days: 7

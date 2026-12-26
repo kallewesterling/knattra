@@ -2,13 +2,12 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:f
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { SystemLock } from '../app/main/lock';
+import { helperFor, SystemLock } from '../app/main/lock';
 
 let dir = '';
 beforeEach(() => {
   mkdirSync(join(homedir(), '.cache'), { recursive: true });
   dir = mkdtempSync(join(homedir(), '.cache/knattra-lock-'));
-  vi.stubEnv('HYPRLAND_INSTANCE_SIGNATURE', 'test');
   vi.stubEnv('KNATTRA_NO_LOCK', '');
 });
 afterEach(() => {
@@ -62,3 +61,14 @@ it('gives up on a helper that never locks', async () => {
   void one.engage(35, false);
   await vi.waitFor(() => expect(seen).toEqual(['failed']), 7000);
 }, 10_000);
+
+it('has a helper for Hyprland and a place for one on macOS, and nowhere else', () => {
+  expect(helperFor('linux', { HYPRLAND_INSTANCE_SIGNATURE: 'x' })).toMatch(/lock\/hyprland\/knattra-lock$/);
+  expect(helperFor('darwin', {})).toMatch(/lock\/macos\/knattra-lock$/);
+  expect(helperFor('linux', {})).toBeUndefined();
+  expect(helperFor('win32', {})).toBeUndefined();
+});
+
+it('says that the lock is missing when the helper is not there', () => {
+  expect(new SystemLock(() => {}, () => {}, join(dir, 'none')).status).toBe('missing');
+});

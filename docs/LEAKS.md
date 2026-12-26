@@ -11,6 +11,9 @@ Results: **held** (nothing happened), **leaked** (say what happened), or **–**
 and as the finished app (`KNATTRA_APP=release/Knattra.AppImage`), with the same results. A control press of a volume key before locking did change
 the volume, so the test can see a leak.
 
+2026-12-26, version 0.2.0, whose lock code is shared with macOS: the same results, from the code and from the
+finished app in the draft release. The desktop was as before after both.
+
 | Try | Result |
 |---|---|
 | All of the desktop's own keyboard shortcuts, as listed by Hyprland | held |
@@ -38,12 +41,41 @@ Shortcuts, keymap, layout, volume, mute, pointer and notifications were as befor
 | Exit word, then Escape in the dark | 0.4 s after Escape; locked until then |
 | Exit word twice | 0.3 s |
 | Two-key hold | 0.1 s |
-| App crash (SIGSEGV) | 1.9 s |
+| App crash (SIGSEGV) | 1.7 to 2.7 s |
 | `kill -9` on the app | 0.4 s |
 | `kill -9` on the lock script | 0.3 s, and the app goes back to the start panel |
 | Hyprland config reload during play | locks again within about a second; 0.3 s after the exit word twice |
 | Emergency key | 0.1 s |
 
-## macOS and Windows 11
+## macOS
 
-Milestone M6. Not tried, and there is no lock for them yet.
+2026-12-26, macOS 26.7.3 on GitHub's Macs (Apple silicon), Electron 45, `npm run leaks:mac`. The key presses are made by a
+program, at the place where a keyboard's come in. While nothing was locked, between 20 and 34 of the 45 that could be tried
+did something the test can see, differently from run to run.
+
+| Try | With the permission | Without it (as an app from the App Store would be) |
+|---|---|---|
+| Cmd+Space, Cmd+Alt+Space, the Spotlight key | held | held |
+| Cmd+Tab, Cmd+`, Ctrl and the arrows, Mission Control, Launchpad, F11 | held | held |
+| Cmd+H, Cmd+M, Cmd+W, Cmd+Q, Cmd+R, Cmd+Ctrl+F, Cmd+Alt+Escape | held | held |
+| Clicks, and a screen corner that shows the desktop | held | held |
+| Globe+Q | held | **leaked: opens Notes, with the Dock and the menu bar** |
+| Globe+C, Globe+A, Ctrl+F2, Ctrl+F3 | held | **leaked: Control Centre, the Dock, the menu bar** |
+| Globe+E | held | **leaked: emoji** |
+| Ctrl twice | held | **leaked: Dictation** |
+| Cmd+Shift+3, 4 and 5 | held | **leaked: pictures of the screen** |
+| Cmd+F5 | held | **leaked: VoiceOver** |
+| Cmd+Shift+Q | held | **leaked: asks about logging out** |
+| Volume and mute keys | held | **leaked: change the volume** |
+| Emergency key: Ctrl+Option+Shift+Escape, three seconds | works, and not before the time is up | – (needs the permission) |
+| The signed app 0.2.0 tried by hand on a Mac mini, macOS 27.2.1 | held (which keys were pressed is not written down) | – |
+| Trackpad gestures with three and four fingers | – (taken away like a mouse, but no program can make one) | – |
+| Touch ID, the power key, closing the lid | – (cannot be blocked; spec §7.3) | – |
+| Notifications during play | – (not held back) | – |
+
+The volume was back after the two-key hold, `kill -9` on the app, `kill -9` on the lock helper (the app then goes to the start
+panel), and the emergency key.
+
+## Windows 11
+
+Milestone M6. Not tried, and there is no lock for it yet.

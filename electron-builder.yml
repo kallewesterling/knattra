@@ -4,14 +4,29 @@ productName: Knattra
 # No version in the name, so that the link to the newest one never changes.
 artifactName: Knattra.${ext}
 directories: { output: release, buildResources: build }
-files: [dist/**, '!dist/renderer/assets/*.ogg', app/assets/audio/**, lock/**, package.json]
-# The lock is a script that the system runs, so it must be a file of its own.
+files: [dist/**, '!dist/renderer/assets/*.ogg', app/assets/audio/**, lock/**, '!lock/**/*.swift', package.json]
+# The lock is a program that the system runs, so it must be a file of its own.
 asarUnpack: [lock/**]
 extraResources:
   - { from: node_modules/three/LICENSE, to: licenses/three.txt }
   - { from: node_modules/@fontsource/andika/LICENSE, to: licenses/andika.txt }
-# Linux only: there is no lock for macOS and Windows yet (docs/LEAKS.md).
 linux: { target: [{ target: AppImage, arch: [x64] }], category: Education, icon: build/icon.png }
+# Signed with Mario's Developer ID and notarized by Apple, which GitHub cannot do: it is made on Mario's Mac (README).
+# The zip is what an installed app updates itself from.
+mac:
+  target: [{ target: dmg, arch: [universal] }, { target: zip, arch: [universal] }]
+  category: public.app-category.education
+  icon: build/icon-mac.png
+  electronLanguages: [sv, en] # each language is a file to sign
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extraResources: [{ from: build/app-update.yml, to: app-update.yml }]
+  # Already for both kinds of Mac.
+  x64ArchFiles: Contents/Resources/app.asar.unpacked/lock/macos/knattra-lock
+  extendInfo: { NSMicrophoneUsageDescription: Så att du kan spela in din egen röst. Inspelningarna stannar på datorn. }
+# Not signed itself: macOS then wants Apple's approval of the dmg too, and it is the app inside that has it.
+dmg: { title: Knattra, sign: false }
 # The older runtime needs libfuse2, which Arch and new Ubuntu do not come with.
 toolsets: { appimage: 1.0.3 }
 # Nobody can make the app run other code than its own.

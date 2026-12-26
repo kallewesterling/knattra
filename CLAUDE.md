@@ -17,6 +17,8 @@ spec when the design changes.
 - After any change to `lock/` or `app/main/lock.ts`, run `npm test` on Linux and `npm run leaks` on the laptop. It takes over
   the screen, so say so first.
 - ElevenLabs costs credits: `tools/make-audio.mts` skips files that exist, and has `--dry-run`.
+- After any change to `lock/macos/`, `app/main/` or Electron's version, see that `mac.yml` passes: it tries the Mac lock with
+  49 shortcuts. The Mac download is signed on Mario's Mac with `tools/release-mac.sh`. It cannot be in the App Store: docs/LEAKS.md.
 - Never cancel key events in Electron's main process: Chromium then drops the key-ups, and tapping
   Q and later P can unlock the app. The page cancels them.
 - After any change to keys, state or the ways out, run `npm test`, `npm run typecheck` and

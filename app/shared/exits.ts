@@ -17,13 +17,21 @@ export class ExitWatcher {
   private lastLetterAt = 0;
   private lastOtherAt = -Infinity;
 
+  /** `mac`: macOS does not tell when a key comes up while Cmd is down, nor always for Caps Lock. */
+  constructor(private mac = false) {}
+
   /**
    * Returns true when this press completes the exit word. Leave auto-repeats out.
    * A press of a key already marked as held means its key-up was lost, so it still counts
    * for the word. Ignoring it could keep an adult locked in.
+   * `cmd` is whether Cmd is down. On a Mac nothing counts as held then: after Cmd+Q, Q would stay
+   * held for ever, and a child leaning on P would unlock the app.
    */
-  down(code: string, now: number): boolean {
-    if (!this.held.has(code)) {
+  down(code: string, now: number, cmd = false): boolean {
+    if (this.mac && (cmd || code.startsWith('Meta'))) {
+      this.held.clear();
+      this.updateHold(now);
+    } else if (!this.held.has(code) && !(this.mac && code === 'CapsLock')) {
       this.held.add(code);
       this.updateHold(now);
     }

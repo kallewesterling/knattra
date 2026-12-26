@@ -130,6 +130,7 @@ export function browserBridge(): Bridge {
     update: () => {},
     ready: () => onState(state, 0),
     start: () => advance('start'),
+    allow: () => {},
     quit: () => enter('setup'),
     load: async () => settings,
     save: (changed) => {
