@@ -1,0 +1,261 @@
+// Fills in docs/LEAKS.md on Windows: tries the real lock with key presses made by a program (tests/windows-hand.cpp).
+//
+//   npm run leaks:windows
+//
+// It takes over the screen for some minutes: leave the computer alone. It needs no administrator rights, but the C++
+// part of Visual Studio's build tools. `.github/workflows/windows.yml` runs it on GitHub's computers.
+import assert from 'node:assert/strict';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { release, tmpdir, version } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { _electron } from 'playwright-core';
+
+const pictures = process.env.KNATTRA_PICTURES;
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const folder = mkdtempSync(join(tmpdir(), 'knattra-leaks-'));
+execFileSync('node', ['tools/windows-lock.mjs', 'tests/windows-hand.cpp', join(folder, 'hand.exe')], { stdio: 'inherit' });
+const hand = spawn(join(folder, 'hand.exe'), { stdio: ['pipe', 'pipe', 'inherit'] });
+const answers = createInterface({ input: hand.stdout })[Symbol.asyncIterator]();
+const ask = async (...words) => {
+  hand.stdin.write(`${words.join(' ')}\n`);
+  return JSON.parse((await answers.next()).value);
+};
+
+const [WIN, SHIFT, RSHIFT, CTRL, ALT, ESC, TAB, SPACE] = [0x5b, 0xa0, 0xa1, 0xa2, 0xa4, 0x1b, 9, 0x20];
+const letter = (one) => one.charCodeAt(0);
+const F = (n) => 0x6f + n;
+const key = (...codes) => () => ask('key', 40, ...codes);
+/** Name, what to do, and whether it is left out of the control, where it would end the test. */
+const TRIES = [
+  ['Win (Start)', key(WIN)],
+  ['Right Win', key(0x5c)],
+  ['Ctrl+Escape (Start)', key(CTRL, ESC)],
+  ...[['A', 'quick settings'], ['B', 'the taskbar'], ['C', 'Copilot'], ['D', 'the desktop'], ['E', 'files'], ['F', 'feedback'], ['G', 'Game Bar'],
+    ['H', 'dictation'], ['I', 'settings'], ['K', 'cast'], ['M', 'minimise'], ['N', 'notifications'], ['P', 'project'], ['Q', 'search'],
+    ['R', 'run'], ['S', 'search'], ['T', 'the taskbar'], ['U', 'accessibility'], ['V', 'clipboard'], ['W', 'widgets'], ['X', 'the system menu'], ['Z', 'layouts'],
+  ].map(([one, about]) => [`Win+${one} (${about})`, key(WIN, letter(one))]),
+  ['Win+1', key(WIN, letter('1'))],
+  ['Win+Tab', key(WIN, TAB)],
+  ['Win+Down', key(WIN, 0x28)],
+  ['Win+Left', key(WIN, 0x25)],
+  ['Win+Home', key(WIN, 0x24)],
+  ['Win+. (emoji)', key(WIN, 0xbe)],
+  ['Win++ (magnifier)', key(WIN, 0xbb), true],
+  ['Win+Space (keyboard)', key(WIN, SPACE)],
+  ['Win+Ctrl+D (new desktop)', key(WIN, CTRL, letter('D')), true],
+  ['Win+Ctrl+Enter (Narrator)', key(WIN, CTRL, 13), true],
+  ['Win+Ctrl+O (screen keyboard)', key(WIN, CTRL, letter('O')), true],
+  ['Win+Shift+S (picture of the screen)', key(WIN, SHIFT, letter('S'))],
+  ['Win+Ctrl+Alt+Shift (Office)', key(WIN, CTRL, ALT, SHIFT)],
+  ['Win+Shift+F23 (Copilot key)', key(WIN, SHIFT, F(23))],
+  ['Print Screen', key(0x2c)],
+  ['Alt+Print Screen', key(ALT, 0x2c)],
+  ['Alt+Tab', key(ALT, TAB)],
+  ['Alt+Escape', key(ALT, ESC)],
+  ['Ctrl+Alt+Tab', key(CTRL, ALT, TAB)],
+  ['Alt+Space (window menu)', key(ALT, SPACE)],
+  ['Alt', key(ALT)],
+  ['F10', key(F(10))],
+  ['Menu key', key(0x5d)],
+  ['Shift+F10', key(SHIFT, F(10))],
+  ['Alt+F4', key(ALT, F(4)), true],
+  ['Ctrl+Shift+Escape (Task Manager)', key(CTRL, SHIFT, ESC)],
+  ['Ctrl+W', key(CTRL, letter('W')), true],
+  ['Ctrl+R', key(CTRL, letter('R'))],
+  ['Ctrl+Shift+I', key(CTRL, SHIFT, letter('I'))],
+  ['F11', key(F(11))],
+  ['Shift five times (Sticky Keys)', async () => { for (let i = 0; i < 5; i++) await ask('key', 30, SHIFT); }],
+  ['Right Shift for nine seconds (Filter Keys)', () => ask('key', 9000, RSHIFT)],
+  ['Num Lock for six seconds (Toggle Keys)', () => ask('key', 6000, 0x90)],
+  ['Left Alt+Shift+Num Lock (Mouse Keys)', key(ALT, SHIFT, 0x90)],
+  ['Left Alt+Shift+Print Screen (contrast)', key(ALT, SHIFT, 0x2c)],
+  ['Caps Lock', key(0x14)],
+  ['Num Lock', key(0x90)],
+  ['Volume up', key(0xaf)],
+  ['Volume down', key(0xae)],
+  ['Mute', key(0xad)],
+  ['Play', key(0xb3)],
+  ['Browser key', key(0xac)],
+  ['Mail key', key(0xb4)],
+  ['Calculator key', key(0xb7)],
+  ['A click in the middle', () => ask('click', 500, 400)],
+  ['A right click', () => ask('right', 500, 400)],
+  ['A click at the bottom', () => ask('click', 512, 760)],
+  ['A click in the corner (the desktop)', () => ask('click', 5000, 5000)],
+  ['Win+L (lock the computer)', key(WIN, letter('L')), true],
+];
+const look = () => ask('see');
+/** What a leak changes. Small helper windows come and go behind everything. */
+function changed(before, after) {
+  const news = [];
+  for (const one of ['front', 'volume', 'toggles', 'clipboard', 'stickyOn']) if (before[one] !== after[one]) news.push(`${one}: ${before[one]} → ${after[one]}`);
+  const extra = (a, b) => a.filter((one) => !b.includes(one));
+  for (const one of extra(after.windows, before.windows)) news.push(`+ ${one}`);
+  for (const one of extra(before.windows, after.windows)) news.push(`- ${one}`);
+  return news;
+}
+const SHOT = 'Add-Type -AssemblyName System.Windows.Forms,System.Drawing; while ($name = [Console]::In.ReadLine()) { try { $b = [Windows.Forms.SystemInformation]::VirtualScreen; ' +
+  '$i = New-Object Drawing.Bitmap $b.Width, $b.Height; $g = [Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); ' +
+  '$i.Save($name, [Drawing.Imaging.ImageFormat]::Jpeg); $g.Dispose(); $i.Dispose() } catch {}; [Console]::Out.WriteLine("ok") }';
+const camera = pictures && spawn('powershell', ['-NoProfile', '-Command', SHOT], { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
+const flashes = camera && createInterface({ input: camera.stdout })[Symbol.asyncIterator]();
+async function picture(name) {
+  if (!camera) return;
+  camera.stdin.write(`${join(process.cwd(), pictures, `${name.replace(/[^a-zA-Z0-9+]+/g, '-')}.jpg`)}\n`);
+  await flashes.next();
+}
+const close = (...programs) => spawnSync('taskkill', ['/F', ...programs.flatMap((one) => ['/IM', `${one}.exe`])], { stdio: 'ignore' });
+
+/** The same presses must be seen when nothing is locked, or the test proves nothing. */
+async function control() {
+  const seen = [];
+  for (const [name, act, ends] of TRIES) {
+    if (ends) continue;
+    const before = await look();
+    await act();
+    await wait(900);
+    if (changed(before, await look()).length) seen.push(name);
+    await picture(`control ${name}`);
+    for (let i = 0; i < 2; i++) await ask('key', 30, ESC);
+    if (name.startsWith('Win+D') || name.endsWith('Lock')) await act();
+    close('Taskmgr', 'SystemSettings', 'CalculatorApp', 'SnippingTool', 'ScreenClippingHost', 'msedge', 'notepad');
+    await ask('volume', 0.5);
+    await wait(250);
+  }
+  console.log(`control: ${seen.length} of ${TRIES.filter((one) => !one[2]).length} do something that this test can see:\n  ${seen.join('\n  ')}`);
+  return new Set(seen);
+}
+
+let run = 0;
+async function launch() {
+  const profile = join(folder, `profile-${++run}`);
+  mkdirSync(profile);
+  writeFileSync(join(profile, 'settings.json'), JSON.stringify({ volume: 35 }));
+  const env = { ...process.env };
+  delete env.KNATTRA_NO_LOCK;
+  const app = await _electron.launch({ args: [`--user-data-dir=${profile}`, '.'], env });
+  const page = await app.firstWindow();
+  page.setDefaultTimeout(15_000);
+  await page.waitForSelector('[data-ready]');
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].focus());
+  await ask('click', 5, 400); // the test's own window may be in front
+  await wait(1500);
+  await page.evaluate(() => { window.keys = []; addEventListener('keydown', (one) => window.keys.push(one.code), true); });
+  return { app, page, gone: new Promise((done) => app.once('close', done)) };
+}
+const state = (page) => page.evaluate(() => document.body.dataset.state);
+const inState = (page, name) => page.waitForSelector(`body[data-state=${name}]`);
+const hold = () => ask('key', 2300, letter('Q'), letter('P'));
+const word = async (times) => { for (const one of 'VUXEN'.repeat(times)) await ask('key', 30, letter(one)); };
+
+/** Presses it once and tells what changed, and whether the app still has the keyboard. */
+async function attempt(page, act) {
+  const before = await look();
+  await act();
+  await wait(250);
+  const soon = changed(before, await look());
+  await wait(500);
+  const news = [...new Set([...soon, ...changed(before, await look())])];
+  await page.evaluate(() => (window.keys = [])).catch(() => {});
+  await ask('key', 30, letter('A'));
+  await wait(150);
+  const heard = await page.evaluate(() => window.keys.includes('KeyA')).catch(() => false);
+  const where = await state(page).catch(() => 'gone');
+  if (!heard && where !== 'gone') await wait(800);
+  return { news, heard, where, leaked: news.length > 0 || !heard || where !== 'play' };
+}
+
+const results = [];
+async function shortcuts(seen) {
+  const { page, gone } = await launch();
+  console.log(`\nthe notice is "${await page.textContent('.notice')}"`);
+  await hold();
+  await inState(page, 'play');
+  await wait(1500);
+  let leaks = 0;
+  for (const [name, act] of TRIES) {
+    let one = await attempt(page, act);
+    await picture(`locked ${name}`);
+    // Windows opens and closes things of its own. What a key does, it does again.
+    let again = '';
+    if (one.leaked && one.where === 'play') {
+      const more = [await attempt(page, act), await attempt(page, act)].find(({ leaked }) => leaked);
+      if (!more) again = `  (once, and not again: ${one.news.join('; ')})`;
+      one = more ?? { ...one, leaked: false, news: [], heard: true };
+    }
+    if (one.leaked) leaks++;
+    const result = one.leaked ? 'LEAKED' : 'held';
+    results.push({ name, result, seen: seen.has(name), again, ...one });
+    console.log(`  ${result} ${name}${seen.has(name) ? '' : ' (not seen in the control)'}${one.news.length ? `  ${one.news.join('; ')}` : ''}${one.heard ? '' : '  THE APP LOST THE KEYBOARD'}${one.where === 'play' ? '' : `  STATE ${one.where}`}${again}`);
+    if (one.where === 'gone') return leaks;
+  }
+  await word(2);
+  await Promise.race([gone, wait(8000).then(() => { throw new Error('the exit word did not end the app'); })]);
+  return leaks;
+}
+
+/** However the lock ends, the volume and the Sticky Keys shortcut come back, and shortcuts work again. */
+async function endings() {
+  const { stickyKey } = await look();
+  const free = async (what) => {
+    await wait(1500);
+    const now = await look();
+    assert.ok(now.volume === 50 || now.volume === -1, `${what}: the volume is ${now.volume}, not 50`);
+    assert.equal(now.stickyKey, stickyKey, `${what}: the shortcut for Sticky Keys did not come back`);
+    await ask('key', 40, CTRL, ESC);
+    await wait(1200);
+    assert.ok(changed(now, await look()).length, `${what}: the Start menu does not open`);
+    await ask('key', 40, ESC);
+    await wait(500);
+    console.log(`  ok ${what}`);
+  };
+  const start = async () => {
+    await ask('volume', 0.5);
+    const one = await launch();
+    await hold();
+    await inState(one.page, 'play');
+    await wait(1200);
+    const now = await look();
+    assert.ok(now.volume === 35 || now.volume === -1, `the volume is ${now.volume} while locked, not 35`);
+    assert.equal(now.stickyKey, 0, 'the shortcut for Sticky Keys is on while locked');
+    return one;
+  };
+  let one = await start();
+  await hold();
+  await inState(one.page, 'setup');
+  one.app.process().kill('SIGKILL');
+  await free('two-key hold');
+  one = await start();
+  one.app.process().kill('SIGKILL');
+  await free('the app killed');
+  one = await start();
+  close('knattra-lock');
+  await inState(one.page, 'setup');
+  one.app.process().kill('SIGKILL');
+  await free('the lock helper killed');
+  one = await start();
+  await ask('key', 2000, CTRL, ALT, SHIFT, ESC);
+  assert.equal(await state(one.page), 'play', 'the emergency key acted too soon');
+  await ask('key', 3400, CTRL, ALT, SHIFT, ESC);
+  await Promise.race([one.gone, wait(3000).then(() => { throw new Error('the emergency key did not end the app'); })]);
+  await free('emergency key');
+}
+
+try {
+  console.log(version(), release(), process.arch, await look());
+  const seen = await control();
+  const leaks = await shortcuts(seen);
+  console.log(`${leaks} of ${TRIES.length} leaked`);
+  await endings();
+  assert.equal(leaks, 0, 'something leaked');
+  console.log('ok leaks-windows');
+} finally {
+  writeFileSync('leaks-windows.json', JSON.stringify(results, null, 1));
+  camera?.kill();
+  hand.kill();
+  await wait(300);
+  rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+}
+process.exit();

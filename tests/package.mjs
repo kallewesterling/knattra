@@ -16,8 +16,8 @@ const { WAYLAND_DISPLAY: _w, DISPLAY: _d, ...env } = process.env;
 // Its fuses are set: it does not become a Node that runs whatever it is given.
 const node = spawnSync(resolve(path), ['--version'], { env: { ...env, ELECTRON_RUN_AS_NODE: '1', KNATTRA_NO_LOCK: '1' }, timeout: 4000, killSignal: 'SIGKILL', encoding: 'utf8' });
 assert.doesNotMatch(node.stdout ?? '', /^v\d+\.\d+/m, 'the finished app runs as Node');
-// A Mac has no way to run it without a window, and cannot draw with the software that Linux has.
-const hidden = process.platform === 'darwin' ? [] : ['--ozone-platform=headless', '--ozone-override-screen-size=1280,800', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+// Only Linux can run it without a window.
+const hidden = process.platform !== 'linux' ? [] : ['--ozone-platform=headless', '--ozone-override-screen-size=1280,800', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 const app = spawn(resolve(path), [...hidden, '--remote-debugging-port=0', `--user-data-dir=${profile}`, ...extra],
   { env: { ...env, KNATTRA_NO_LOCK: '1', TMPDIR: join(homedir(), '.cache') }, stdio: ['ignore', 'ignore', 'pipe'] });
 const gone = new Promise((done) => app.once('exit', done));

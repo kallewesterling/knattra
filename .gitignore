@@ -7,3 +7,5 @@ release/
 lock/macos/knattra-lock
 lock/macos/knattra-lock-*
 leaks-mac.json
+lock/windows/knattra-lock.exe
+leaks-windows.json

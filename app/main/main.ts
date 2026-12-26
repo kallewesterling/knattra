@@ -209,7 +209,7 @@ function createWindow(): void {
   win.on('blur', () => {
     exits.clear();
     syncHold();
-    // On a Mac nothing else gives the keyboard back. On Hyprland the lock helper does.
+    // On a Mac nothing else gives the keyboard back. On Hyprland and Windows the lock helper does.
     if (mac && isLocked(state)) {
       app.focus({ steal: true });
       win.focus();
@@ -265,7 +265,7 @@ if (!app.requestSingleInstanceLock()) {
       () => {
         tell(lock.status);
         // The key-ups of the hold that locked it can be lost while the screen and the keyboard change hands.
-        if (mac) exits.clear();
+        if (process.platform !== 'linux') exits.clear();
         advance('locked');
       },
       () => {

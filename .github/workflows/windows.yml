@@ -1,0 +1,73 @@
+# Builds the installer on Windows, installs it as an ordinary user would, sees that the app starts, plays and ends, and
+# tries the lock with every shortcut (docs/LEAKS.md). `release.yml` uses it too, for the file that people download.
+name: Windows
+on:
+  workflow_dispatch:
+  workflow_call:
+  push: { branches: [windows-lock] }
+  pull_request:
+    paths: [app/main/**, app/shared/**, lock/**, tests/package.mjs, tests/leaks-windows.mjs, tests/windows-hand.cpp, tools/windows-lock.mjs, electron-builder.yml, package-lock.json, .github/workflows/windows.yml]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run package:windows
+      - name: It installs for one user, starts, plays and ends
+        shell: pwsh
+        run: |
+          Start-Process -Wait release/Knattra-Setup.exe /S
+          $app = "$env:LOCALAPPDATA\Programs\Knattra\Knattra.exe"
+          if (!(Test-Path $app)) { throw "It is not in the user's own folder" }
+          if (Test-Path "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*nattra*") { throw "It changed the computer for everybody" }
+          $helper = "$env:LOCALAPPDATA\Programs\Knattra\resources\app.asar.unpacked\lock\windows\knattra-lock.exe"
+          if (!(Test-Path $helper)) { throw "The lock is missing" }
+          node tests/package.mjs $app
+          if ($LASTEXITCODE) { exit 1 }
+          Start-Process -Wait "$env:LOCALAPPDATA\Programs\Knattra\Uninstall Knattra.exe" /S
+          Start-Sleep 5
+          if (Test-Path $app) { throw "It did not uninstall" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: |
+            release/Knattra-Setup.exe
+            release/latest.yml
+          if-no-files-found: error
+          retention-days: 7
+  leaks:
+    strategy:
+      fail-fast: false
+      matrix: { on: [windows-latest, windows-11-arm] } # the second is an ordinary Windows 11
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: mkdir pictures && npm run leaks:windows
+        shell: cmd
+        env:
+          KNATTRA_PICTURES: pictures
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: leaks-${{ matrix.on }}
+          path: |
+            pictures
+            leaks-windows.json
+          retention-days: 7

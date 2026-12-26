@@ -17,6 +17,7 @@ const PATIENCE_MS = 5000;
 export function helperFor(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): string | undefined {
   if (platform === 'linux' && env.HYPRLAND_INSTANCE_SIGNATURE) return join(HELPERS, 'hyprland/knattra-lock');
   if (platform === 'darwin') return join(HELPERS, 'macos/knattra-lock');
+  if (platform === 'win32') return join(HELPERS, 'windows/knattra-lock.exe');
   return undefined;
 }
 
