@@ -195,7 +195,12 @@ async function launch() {
     if (!calm) await ask('front', 'electron.exe');
     await wait(700);
   }
-  await page.evaluate(() => { window.keys = []; addEventListener('keydown', (one) => window.keys.push(one.code), true); });
+  await page.evaluate(() => {
+    window.keys = [];
+    addEventListener('keydown', (one) => one.repeat || window.keys.push(one.code), true);
+    addEventListener('keyup', (one) => window.keys.push(`-${one.code}`), true);
+    addEventListener('blur', () => window.keys.push('(away)'));
+  });
   // Playwright's own process is only the shell that started the app here.
   const pid = await app.evaluate(() => process.pid);
   return { app, page, end: () => process.kill(pid, 'SIGKILL'), gone: new Promise((done) => app.once('close', done)) };
@@ -206,8 +211,10 @@ const hold = () => ask('key', 2300, letter('Q'), letter('P'));
 /** Something that takes the keyboard for a moment ends the hold, and then an adult would do it again. */
 async function begin(page) {
   for (let i = 0; i < 4 && (await state(page)) === 'setup'; i++) {
+    await page.evaluate(() => (window.keys = []));
     await hold();
     await wait(700);
+    if ((await state(page)) === 'setup') console.log(`  a hold did nothing. The app heard: ${await page.evaluate(() => window.keys.join(' '))}. In front: ${(await look()).front}`);
   }
   await inState(page, 'play');
 }
