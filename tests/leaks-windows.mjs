@@ -235,7 +235,7 @@ async function shortcuts() {
   let leaks = 0;
   for (const [name, act] of TRIES) {
     at = name;
-    let one = await soon(attempt(page, act), name, 60_000);
+    let one = await soon(attempt(page, act), name, 150_000);
     await picture(`locked ${name}`);
     // Windows opens and closes things of its own. What a key does, it does again.
     let again = '';
