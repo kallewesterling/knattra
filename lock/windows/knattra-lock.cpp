@@ -299,10 +299,12 @@ static int hold(float volume, bool sets) {
   // A slow hook lets keys through.
   SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS);
   SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
-  if (!app || !save() || !hook()) {
+  // The app writes down how this ended.
+  int why = !app ? 10 : !save() ? 11 : !hook() ? 12 : 0;
+  if (why) {
     DeleteFileW(file().c_str());
     say("failed");
-    return 1;
+    return why;
   }
   writeKeys(saved.sticky & ~SKF_HOTKEYACTIVE, saved.toggle & ~TKF_HOTKEYACTIVE, saved.filter & ~FKF_HOTKEYACTIVE);
   // A modifier that is down since before the lock would make shortcuts of the child's keys.
@@ -318,11 +320,11 @@ static int hold(float volume, bool sets) {
     char bytes[64];
     DWORD got;
     while (ReadFile(GetStdHandle(STD_INPUT_HANDLE), bytes, sizeof bytes, &got, nullptr) && got) {}
-    PostThreadMessageW(mainThread, WM_QUIT, 0, 0);
+    PostThreadMessageW(mainThread, WM_QUIT, 20, 0);
   }).detach();
   std::thread([] {
     WaitForSingleObject(app, INFINITE);
-    PostThreadMessageW(mainThread, WM_QUIT, 0, 0);
+    PostThreadMessageW(mainThread, WM_QUIT, 21, 0);
   }).detach();
   // Sound and windows can be slow to answer, so they are kept away from the hooks.
   static std::atomic<bool> over{false};
@@ -339,7 +341,7 @@ static int hold(float volume, bool sets) {
     edges(window(), false);
     CoUninitialize();
   });
-  SetTimer(nullptr, 0, 2000, [](HWND, UINT, UINT_PTR, DWORD) { if (!hook()) PostQuitMessage(1); });
+  SetTimer(nullptr, 0, 2000, [](HWND, UINT, UINT_PTR, DWORD) { if (!hook()) PostQuitMessage(13); });
   say("locked");
   MSG message;
   while (GetMessageW(&message, nullptr, 0, 0) > 0) {
@@ -352,7 +354,7 @@ static int hold(float volume, bool sets) {
   over = true;
   helper.join();
   restore();
-  return 0;
+  return (int)message.wParam;
 }
 
 static const char *check() {

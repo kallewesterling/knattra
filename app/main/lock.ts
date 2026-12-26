@@ -75,10 +75,11 @@ export class SystemLock {
       if (this.child === child) this.onLocked();
     });
     this.leaving = new Promise((done) => {
-      const ended = (): void => {
+      const ended = (why: number | null | Error, signal?: string): void => {
         clearTimeout(late);
         // Only the helper in use can have failed. One that was let go has just finished.
         if (this.child === child) {
+          console.error('The lock helper ended by itself:', why ?? signal);
           this.child = undefined;
           this.wanted = false;
           this.restore();

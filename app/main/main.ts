@@ -56,6 +56,8 @@ function advance(event: StateEvent): void {
   else lock.release();
   runClock();
   win.setKiosk(locked);
+  // On Windows the end of kiosk mode is the end of fullscreen too.
+  if (!locked && process.platform === 'win32') win.setFullScreen(true);
   win.setAlwaysOnTop(locked, 'screen-saver');
   if (isLit(state) && awake === undefined) {
     awake = powerSaveBlocker.start('prevent-display-sleep');

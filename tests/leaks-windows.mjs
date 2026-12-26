@@ -157,6 +157,7 @@ async function launch() {
   const env = { ...process.env };
   delete env.KNATTRA_NO_LOCK;
   const app = await _electron.launch({ args: [`--user-data-dir=${profile}`, '.'], env });
+  app.process().stderr?.on('data', (text) => /lock helper/.test(text) && console.log(`  the app says: ${String(text).trim()}`));
   const page = await app.firstWindow();
   page.setDefaultTimeout(15_000);
   await page.waitForSelector('[data-ready]');
@@ -245,6 +246,8 @@ async function endings() {
   let one = await start();
   await hold();
   await inState(one.page, 'setup');
+  await wait(1000);
+  assert.ok(await one.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen()), 'the start panel is not fullscreen after play');
   one.app.process().kill('SIGKILL');
   await free('two-key hold');
   one = await start();
