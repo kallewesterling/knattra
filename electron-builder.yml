@@ -25,7 +25,8 @@ mac:
   # Already for both kinds of Mac.
   x64ArchFiles: Contents/Resources/app.asar.unpacked/lock/macos/knattra-lock
   extendInfo: { NSMicrophoneUsageDescription: Så att du kan spela in din egen röst. Inspelningarna stannar på datorn. }
-dmg: { sign: true }
+# Not signed itself: macOS then wants Apple's approval of the dmg too, and it is the app inside that has it.
+dmg: { title: Knattra, sign: false }
 # The older runtime needs libfuse2, which Arch and new Ubuntu do not come with.
 toolsets: { appimage: 1.0.3 }
 # Nobody can make the app run other code than its own.
