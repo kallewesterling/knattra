@@ -15,6 +15,7 @@ npm run build
 npx electron-builder --mac dir --universal --publish never
 app=release/mac-universal/Knattra.app
 codesign --verify --deep --strict "$app"
+[[ -f $app/Contents/Resources/app-update.yml ]] || { echo "It would never find a newer version." >&2; exit 1; }
 
 # Xcode sends archives of its own kind, so the app is wrapped in one.
 mkdir -p "$archive/Products/Applications"

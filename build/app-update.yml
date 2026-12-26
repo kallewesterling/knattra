@@ -1,0 +1,6 @@
+# Where the Mac app looks for a newer version. electron-builder leaves it out when the app is made in two steps, as it
+# must be to have Apple's approval inside it (tools/release-mac.sh).
+provider: github
+owner: kallewesterling
+repo: knattra
+updaterCacheDirName: knattra-updater

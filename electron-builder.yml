@@ -21,6 +21,7 @@ mac:
   hardenedRuntime: true
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
+  extraResources: [{ from: build/app-update.yml, to: app-update.yml }]
   # Already for both kinds of Mac.
   x64ArchFiles: Contents/Resources/app.asar.unpacked/lock/macos/knattra-lock
   extendInfo: { NSMicrophoneUsageDescription: Så att du kan spela in din egen röst. Inspelningarna stannar på datorn. }
