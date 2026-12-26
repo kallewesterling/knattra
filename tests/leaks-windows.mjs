@@ -15,8 +15,9 @@ import { _electron } from 'playwright-core';
 const pictures = process.env.KNATTRA_PICTURES;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const folder = mkdtempSync(join(tmpdir(), 'knattra-leaks-'));
-execFileSync('node', ['tools/windows-lock.mjs', 'tests/windows-hand.cpp', join(folder, 'hand.exe')], { stdio: 'inherit' });
-const hand = spawn(join(folder, 'hand.exe'), { stdio: ['pipe', 'pipe', 'inherit'] });
+const program = process.env.KNATTRA_HAND ?? join(folder, 'hand.exe'); // made elsewhere, for a computer without Visual Studio
+if (!process.env.KNATTRA_HAND) execFileSync('node', ['tools/windows-lock.mjs', 'tests/windows-hand.cpp', program], { stdio: 'inherit' });
+const hand = spawn(program, { stdio: ['pipe', 'pipe', 'inherit'] });
 const answers = createInterface({ input: hand.stdout })[Symbol.asyncIterator]();
 /** Nothing here takes long. What does is stuck, and must say so. */
 const soon = (what, name, ms = 30_000) => Promise.race([what, wait(ms).then(() => { throw new Error(`no answer: ${name}`); })]);
@@ -90,7 +91,8 @@ const TRIES = [
 ];
 const part = Number(process.argv[2]) || 0;
 const half = Math.ceil(TRIES.length / 2);
-if (part) TRIES.splice(part === 1 ? half : 0, part === 1 ? TRIES.length : half);
+if (process.env.KNATTRA_ONLY) TRIES.splice(0, TRIES.length, ...TRIES.filter(([name]) => new RegExp(process.env.KNATTRA_ONLY).test(name)));
+else if (part) TRIES.splice(part === 1 ? half : 0, part === 1 ? TRIES.length : half);
 const look = () => ask('see');
 /** What a leak changes. Small helper windows come and go behind everything. */
 function changed(before, after) {
@@ -197,12 +199,14 @@ async function shortcuts(seen) {
   const began = Date.now();
   const { page, gone } = await launch();
   console.log(`\nthe notice is "${await page.textContent('.notice')}"`);
+  const asked = Date.now();
   await hold();
   await inState(page, 'play');
+  console.log(`locked ${Date.now() - asked - 2000} ms after the two seconds`);
   await wait(1500);
   let leaks = 0;
   for (const [name, act] of TRIES) {
-    let one = await attempt(page, act);
+    let one = await soon(attempt(page, act), name, 60_000);
     await picture(`locked ${name}`);
     // Windows opens and closes things of its own. What a key does, it does again.
     let again = '';
