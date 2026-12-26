@@ -65,7 +65,7 @@ did something the test can see, differently from run to run.
 | Cmd+Shift+Q | held | **leaked: asks about logging out** |
 | Volume and mute keys | held | **leaked: change the volume** |
 | Emergency key: Ctrl+Option+Shift+Escape, three seconds | works, and not before the time is up | – (needs the permission) |
-| A real keyboard | – | – |
+| The signed app 0.2.0 tried by hand on a Mac mini, macOS 27.2.1 | held (which keys were pressed is not written down) | – |
 | Trackpad gestures with three and four fingers | – (taken away like a mouse, but no program can make one) | – |
 | Touch ID, the power key, closing the lid | – (cannot be blocked; spec §7.3) | – |
 | Notifications during play | – (not held back) | – |
