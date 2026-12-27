@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
 # Makes the Mac download: signed with a Developer ID and notarized by Apple. For a Mac with that certificate, and Xcode
-# signed in to the same team. It asks for no password or key. The files end up in release/: Knattra.dmg to download, and
-# Knattra.zip with latest-mac.yml, which installed apps update themselves from.
+# signed in to the same team. Check out the release's tag first; the script installs the packages. It asks for no password
+# or key. The files end up in release/: Knattra.dmg to download, and Knattra.zip with latest-mac.yml, which installed apps
+# update themselves from.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ -z $(git status --porcelain) ]] || { echo "Commit first: the download must be made from a commit." >&2; exit 1; }
 team=$(security find-identity -v -p codesigning | sed -n 's/.*"Developer ID Application: .*(\([A-Z0-9]*\))"/\1/p' | head -1)
 [[ $team ]] || { echo "There is no Developer ID certificate here." >&2; exit 1; }
 version=$(node -p 'require("./package.json").version')
+git tag --points-at HEAD | grep -qxF "v$version" || { echo "Check out the tag v$version first: the download must be made from it." >&2; exit 1; }
 work=release/notarize archive=release/notarize/Knattra.xcarchive
 
-rm -rf release
+# What an earlier build left is not in Git, and would be signed too. No package may run a script of its own on this computer.
+rm -rf release dist lock/macos/knattra-lock lock/macos/knattra-lock-* lock/windows/knattra-lock.exe
+npm ci --ignore-scripts
 npm run build
 npx electron-builder --mac dir --universal --publish never
 app=release/mac-universal/Knattra.app
