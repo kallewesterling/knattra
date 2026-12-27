@@ -32,11 +32,13 @@ win: { target: [{ target: nsis, arch: [x64] }], icon: build/icon.png, electronLa
 nsis: { artifactName: Knattra-Setup.exe, oneClick: true, perMachine: false, allowElevation: false, packElevateHelper: false }
 # The older runtime needs libfuse2, which Arch and new Ubuntu do not come with.
 toolsets: { appimage: 1.0.3 }
-# Nobody can make the app run other code than its own.
+# The app runs no other code than its own. On a Mac and on Windows it ends if app.asar has been changed since it was built
+# (tests/tampered.mjs). Electron cannot check that on Linux. The lock helper is a file of its own and is not checked.
 electronFuses:
   runAsNode: false
   enableNodeOptionsEnvironmentVariable: false
   enableNodeCliInspectArguments: false
   onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
 # Where the app looks for a newer version. The files are put there by the workflow.
 publish: { provider: github, owner: kallewesterling, repo: knattra }
