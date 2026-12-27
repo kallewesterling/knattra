@@ -46,6 +46,16 @@ it('never restarts or fetches while the app is locked', () => {
   expect(updater.current.quitAndInstall).not.toHaveBeenCalled();
   expect(told.at(-1)).toEqual({ is: 'ready' });
 });
+it('tells when it is fetching, as play cannot begin then', () => {
+  found();
+  expect(updates.fetching).toBe(false);
+  updates.fetch();
+  expect(updates.fetching).toBe(true);
+  updater.current.emit('download-progress', { percent: 50 });
+  expect(updates.fetching).toBe(true);
+  updater.current.emit('error', new Error('offline'));
+  expect(updates.fetching).toBe(false);
+});
 it('says nothing about a missing network, unless the adult is waiting', () => {
   updates.hello();
   updater.current.emit('error', new Error('offline'));

@@ -7,7 +7,7 @@ export const canUpdate = (): boolean => app.isPackaged && (process.platform !== 
 
 /**
  * Asks GitHub once, when the start panel opens, whether there is a newer version. Nothing is fetched until
- * the adult says so, and the app never restarts while it is locked.
+ * the adult says so. Play cannot begin during the download, and the app never restarts while it is locked.
  */
 export class Updates {
   private status: UpdateStatus = { is: 'none' };
@@ -32,6 +32,9 @@ export class Updates {
     if (this.asked) return;
     this.asked = true;
     autoUpdater.checkForUpdates().catch(() => {});
+  }
+  get fetching(): boolean {
+    return this.status.is === 'fetching';
   }
   fetch(): void {
     if (this.wanted || this.status.is !== 'available' || this.locked()) return;
