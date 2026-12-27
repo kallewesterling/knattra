@@ -4,7 +4,7 @@ name: Mac test build
 on:
   workflow_dispatch:
   pull_request:
-    paths: [app/main/**, app/shared/**, lock/**, tests/package.mjs, tests/leaks-mac.mjs, tests/mac-hand.swift, tools/mac-lock.mjs, electron-builder.yml, package-lock.json, .github/workflows/mac.yml]
+    paths: [app/main/**, app/shared/**, lock/**, tests/package.mjs, tests/tampered.mjs, tests/leaks-mac.mjs, tests/mac-hand.swift, tools/mac-lock.mjs, electron-builder.yml, package-lock.json, .github/workflows/mac.yml]
 permissions:
   contents: read
 concurrency:
@@ -31,6 +31,8 @@ jobs:
         run: codesign --verify --deep --strict release/mac-arm64/Knattra.app
       - name: The finished app starts, plays and ends
         run: node tests/package.mjs release/mac-arm64/Knattra.app/Contents/MacOS/Knattra
+      - name: It does not run code that was changed
+        run: node tests/tampered.mjs release/mac-arm64/Knattra.app/Contents/MacOS/Knattra
   leaks:
     strategy:
       fail-fast: false
