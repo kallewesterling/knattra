@@ -125,10 +125,17 @@ it is relative. The address of the page must end with a slash. Send the licences
 `gh workflow run release.yml` builds and tests without making a release, and `npm run package` does it here, in `release/`.
 Then `node tests/package.mjs release/Knattra.AppImage` tries the finished app.
 
+The Linux and Windows files in the draft are always the ones that the workflow built and tested, also when the draft was made by
+hand first. GitHub keeps a signed note of which commit and workflow they came from. To check a download made after version 0.3.0:
+
+```
+gh attestation verify Knattra.AppImage --repo kallewesterling/knattra
+```
+
 ### The Mac download
 
-GitHub cannot make it, as it is signed with a certificate that is on Mario's Mac. Check out the commit that the tag is on and run
-`npm ci && tools/release-mac.sh`. Then put `release/Knattra.dmg`, `release/Knattra.zip` and `release/latest-mac.yml` in the draft
+GitHub cannot make it, as it is signed with a certificate that is on Mario's Mac. Check out the tag and run
+`tools/release-mac.sh`, which also installs the packages. Then put `release/Knattra.dmg`, `release/Knattra.zip` and `release/latest-mac.yml` in the draft
 release, before it is published. Without the last two, installed Mac apps are not offered the new version.
 
 ### The Windows download
