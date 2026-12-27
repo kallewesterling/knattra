@@ -30,6 +30,7 @@ type Switch = 'voice' | 'letterSounds' | 'calm' | 'lively' | 'trackpad';
 export class Setup {
   private panel = document.querySelector<HTMLElement>('#setup')!;
   private notice = el('p', { className: 'notice', hidden: true });
+  private start = el('button', { type: 'button', className: 'start', textContent: 'Starta' });
   private news = el('p', { className: 'news', hidden: true });
   private recorder: Recorder | null = null;
   private about = el('p', { className: 'about' });
@@ -37,8 +38,7 @@ export class Setup {
   private above: HTMLFieldSetElement[];
 
   constructor(private bridge: Bridge, audio: AudioEngine, private settings: Settings, private changed: () => void) {
-    const start = el('button', { type: 'button', className: 'start', textContent: 'Starta' });
-    start.addEventListener('click', () => {
+    this.start.addEventListener('click', () => {
       audio.resume(); // a browser allows sound only after a click
       bridge.start();
     });
@@ -76,7 +76,7 @@ export class Setup {
           this.toggle('calm', 'Enklare bild', 'För en långsam dator.'),
           record)),
       el('footer', {},
-        el('div', { className: 'go' }, start, quit),
+        el('div', { className: 'go' }, this.start, quit),
         el('p', { className: 'exits keys' }, 'Avsluta leken: skriv ', el('b', {}, 'vuxen'), ', sedan ', el('b', {}, 'Esc'), '. Till menyn: håll ', el('b', {}, 'Q'), ' och ', el('b', {}, 'P'), ' i två sekunder.'),
         el('p', { className: 'exits touch' }, 'Till menyn: håll fingret på texten uppe till höger i två sekunder.')),
     );
@@ -106,6 +106,7 @@ export class Setup {
   /** A newer version. The app starts again by itself when it has been fetched. */
   update(status: UpdateStatus): void {
     this.news.hidden = status.is === 'none';
+    this.start.disabled = status.is === 'fetching';
     if (status.is === 'available') {
       const get = el('button', { type: 'button', className: 'plain', textContent: 'Uppdatera' });
       get.addEventListener('click', () => this.bridge.update());

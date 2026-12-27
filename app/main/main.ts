@@ -32,6 +32,8 @@ const timeScale = Number(process.env.KNATTRA_TIME_SCALE) || 1;
 const mac = process.platform === 'darwin';
 const exits = new ExitWatcher(mac);
 const crashes: number[] = [];
+/** Another program can steer the page of a finished app that it started this way, and must not get the microphone with it. */
+const steered = app.isPackaged && ['remote-debugging-port', 'remote-debugging-pipe'].some((one) => app.commandLine.hasSwitch(one));
 const PLAIN = `data:text/html;charset=utf-8,${encodeURIComponent('<title>Knattra</title><body style="background:#000;color:#777;font:16px sans-serif">Något gick fel. Skriv vuxen för att avsluta.')}`;
 /** Recordings stay between a click by mistake and more than eight seconds can fill. */
 const SOUND_BYTES = [500, 2_000_000] as const;
@@ -44,7 +46,8 @@ const sendState = (): void => send('state', state, performance.now() - stateAt);
 const ours = (event: IpcMainEvent | IpcMainInvokeEvent): boolean => event.senderFrame === win.webContents.mainFrame;
 
 function advance(event: StateEvent): void {
-  if (state === 'setup' && !listening) return;
+  // The app starts again when a new version has come, and it uses no network while it is locked.
+  if (state === 'setup' && (!listening || updates?.fetching)) return;
   const before = state;
   state = next(state, event);
   if (state === before) return;
@@ -253,6 +256,8 @@ if (!app.requestSingleInstanceLock()) {
   ipcMain.on('start', (event) => ours(event) && advance('start'));
   ipcMain.on('quit', (event) => ours(event) && (isLocked(state) || app.quit()));
 
+  // Or Chromium fetches a spelling dictionary from Google. `spellcheck: false` on the window does not stop that.
+  app.on('session-created', (made) => made.setSpellCheckerLanguages([]));
   void app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
     // The page's own files and nothing else, neither on the network nor on the disk.
@@ -264,9 +269,9 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionRequestHandler((_page, permission, done, details) =>
       // While locked, only the pointer, and only to keep it inside the page.
       done(isLocked(state) ? permission === 'pointerLock' && (mac || settings.trackpad) :
-        permission === 'media' && 'mediaTypes' in details && details.mediaTypes?.join() === 'audio'));
+        !steered && permission === 'media' && 'mediaTypes' in details && details.mediaTypes?.join() === 'audio'));
     session.defaultSession.setPermissionCheckHandler((_page, permission) =>
-      isLocked(state) ? permission === 'pointerLock' && (mac || settings.trackpad) : permission === 'media');
+      isLocked(state) ? permission === 'pointerLock' && (mac || settings.trackpad) : !steered && permission === 'media');
     serveFiles();
     const tell = (status: LockStatus): void => send('lock', status);
     lock = new SystemLock(
